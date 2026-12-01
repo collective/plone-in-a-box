@@ -9,6 +9,10 @@ to install on your computer.
 way in three steps, then the choices that suit what your site is for. For a short overview, see the
 [slides](https://collective.github.io/plone-in-a-box/slides/).
 
+**Try Plone with an add-on: [collective.github.io/plone-in-a-box/try](https://collective.github.io/plone-in-a-box/try/)**,
+with everything filled in for Volto Light Theme, Plone Aurora or Juizi Dashboard, and a demo login to share. Add-on
+authors can [add theirs](#for-add-on-authors-a-try-it-button).
+
 ## Get started
 
 1. **Pick a provider:** Linode, DigitalOcean, AWS or Hetzner.

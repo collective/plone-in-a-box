@@ -258,7 +258,7 @@ Use Plone in a Box to make it easy for someone to try your Plone add-on or distr
 2. If needed, Plone in a Box builds the frontend image, then publishes a **Try It page**, with the steps for deploying to AWS, Linode, DigitalOcean and Hetzner.
 3. **One button** in your README links to it.
 
-Examples: **…/try/juizi-dashboard/** and **…/try/aurora/**, Plone's future frontend.
+All of them: **collective.github.io/plone-in-a-box/try**, for example Juizi Dashboard and Plone Aurora, Plone's future frontend.
 
 ---
 
@@ -279,6 +279,8 @@ Examples: **…/try/juizi-dashboard/** and **…/try/aurora/**, Plone's future f
 Plone's easy button:
 
 **collective.github.io/plone-in-a-box**
+
+Try Plone with an add-on: **collective.github.io/plone-in-a-box/try**
 
 Plone in a Box™: automatic for the people!
 

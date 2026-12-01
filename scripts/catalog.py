@@ -347,6 +347,8 @@ li { margin: .3rem 0; }
   color: #fff; font-weight: 600; text-decoration: none; }
 .button:hover { filter: brightness(1.1); }
 .steps { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .6rem 1.2rem .6rem 2.4rem; }
+.callout { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--accent);
+  border-radius: 8px; padding: .7rem 1.2rem; margin: 1.4rem 0; }
 code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
 code { background: var(--code); padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere; }
 pre { background: var(--code); padding: .8rem 5rem .8rem 1rem; border-radius: 6px; overflow-x: auto; margin: 0; }
@@ -554,8 +556,14 @@ AWS_LAUNCH = ("https://us-east-1.console.aws.amazon.com/cloudformation/home?regi
               f"?templateURL={quote(TEMPLATE_URL, safe='')}&stackName=plone-in-a-box")
 
 
-def start_page(version):
+def start_page(version, entries):
     """The start page, at the project's address: the easiest way first, then the choices."""
+    tries = [e for e in entries if e["try_it"] == "yes"]
+    try_links = ", ".join(f'<a href="try/{html.escape(e["id"])}/">{html.escape(e["name"])}</a>' for e in tries[:-1])
+    if tries:
+        last = tries[-1]
+        last_link = f'<a href="try/{html.escape(last["id"])}/">{html.escape(last["name"])}</a>'
+        try_links = f"{try_links} or {last_link}" if try_links else last_link
     launcher = "\n".join([
         "#!/bin/bash",
         "export ADMIN_PASSWORD='CHANGE-ME'",
@@ -584,6 +592,11 @@ def start_page(version):
 Hetzner.</p>
 <p class="note">You need an account with the provider and a way to pay. A small server costs a few cents an hour,
 paid to the provider. Nothing to install on your computer.</p>
+
+<div class="callout" id="try">
+<p><strong>Try Plone with an add-on:</strong> the <a href="try/">Try It pages</a> fill everything in for
+{try_links}, with a demo login to share.</p>
+</div>
 
 <h2 id="later">No need to decide everything now</h2>
 <p>Everything else can be added once your site is running:</p>
@@ -664,7 +677,7 @@ choose.</td></tr>
 def pages(entries):
     """{path relative to docs/: content} for the start page and everything in docs/try/."""
     version = release()
-    out = {"index.html": start_page(version), "try/index.html": index_page(entries)}
+    out = {"index.html": start_page(version, entries), "try/index.html": index_page(entries)}
     for entry in entries:
         if entry["try_it"] == "yes":
             out[f"try/{entry['id']}/index.html"] = try_page(entry, version)
