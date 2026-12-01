@@ -7,6 +7,11 @@
   you or your site. `sudo plone-stats --show` shows exactly what's sent, and
   `sudo plone-stats off` stops it.
 
+- **Setup copes with a slow or broken Ubuntu mirror:** it tries the package
+  lists up to 3 times, and carries on when only some of them download, instead
+  of stopping (seen on AWS on 2026-12-01, when security.ubuntu.com barely
+  answered).
+
 - **News by email:** box@plone.org, an announcements-only list for releases
   and changes to make, linked from the start page, the README, the setup
   guide, the credentials file and the update report emails.
