@@ -1,3 +1,10 @@
+2.28 (unreleased)
+-----------------
+
+- **News by email:** box@plone.org, an announcements-only list for releases
+  and changes to make, linked from the start page, the README, the setup
+  guide, the credentials file and the update report emails.
+
 2.27 (2026-11-28)
 -----------------
 

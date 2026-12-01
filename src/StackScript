@@ -1053,8 +1053,8 @@ finish() {
      && [[ "$report" != "$(cat "$STATE_DIR/last-report" 2>/dev/null)" ]]; then
     local subject body
     subject="Plone in a Box: ${summary%%:*} (${SITE_URL})"
-    body=$(printf '%s\n\n%s\n\nThe log is in %s on the server. Turn automatic updates off: sudo systemctl disable --now plone-update.timer\nUpdates and backups: %s' \
-      "$SITE_URL" "$report" "$LOG_FILE" "$GUIDE")
+    body=$(printf '%s\n\n%s\n\nThe log is in %s on the server. Turn automatic updates off: sudo systemctl disable --now plone-update.timer\nUpdates and backups: %s\nNews of Plone in a Box by email: %s' \
+      "$SITE_URL" "$report" "$LOG_FILE" "$GUIDE" "https://groups.google.com/a/plone.org/g/box")
     send_report "$subject" "$body"
     /usr/local/lib/plone-in-a-box/notify "$subject" "$body"
     case $? in
@@ -5179,7 +5179,8 @@ ${MAIL_LINE}
 ${LOGS_LINE}
 ${GRAPHS_LINE}
 ${PANEL_LINE}
-${BLOCKLIST_LINES}Store the password in a password manager, then delete this file.
+${BLOCKLIST_LINES}News:      Plone in a Box releases and changes to make, by email, a few a month: https://groups.google.com/a/plone.org/g/box (or email box+subscribe@plone.org)
+Store the password in a password manager, then delete this file.
 Stack files: ${APP_DIR} (docker compose --project-directory ${APP_DIR} ps)
 EOF
   umask 022
