@@ -63,6 +63,9 @@ locations are in Germany and Finland. All four offer automatic server backups fo
      [Updates](#updates).
    * **Email** settings, so the site can send email (password resets, forms, update reports) through an email relay
      service; see [Sending email](#sending-email).
+   * **Usage statistics**: `yes` tells the Plone in a Box developers, once a week, which release, provider, server
+     size, versions and features the server uses, and nothing that identifies you or your site; see
+     [Usage statistics](#usage-statistics).
 4. Choose **Ubuntu 26.04 LTS** as the image (24.04 also works), a region, and a plan: a 1 GB **Nanode** is enough
    for a small site, 2 GB or more for a busier one.
 5. Set a root password, add your **SSH key**, and click **Create Linode**.
@@ -1299,6 +1302,31 @@ can't. `sudo plone-cloudflare status` shows whether it's on, and `sudo plone-clo
 to everyone again (do that before turning Cloudflare's proxy off). The log is in `/var/log/plone-cloudflare.log`.
 A site without a domain name can't use it. A server set up before 2.25 gets the command with the
 [same command](#servers-set-up-before-212) as automatic updates.
+
+## Usage statistics
+
+Usage statistics are **off unless you turn them on**: **Usage statistics** in the Linode form, `ShareStats` on AWS,
+`export SHARE_STATS='yes'` in the lines for DigitalOcean and Hetzner, or `share_stats = true` in Terraform. Or later,
+on the server: `sudo plone-stats on`.
+
+They would really help the developers and the Plone community understand what people need: which providers,
+server sizes and Plone versions to test, which features are used, and how many sites keep running. When they're on,
+the server sends a short report once a week to the developers' Google Form, with:
+
+* a random ID, made on the server when you turn statistics on (so a server is counted once);
+* the Plone in a Box release, the provider and its region, the server's memory and CPUs, and the Ubuntu version;
+* the Plone and Volto versions;
+* the names of the catalog's ready-made images in use (such as `vlt`); your own images and backend add-ons are
+  counted, not named;
+* which features are on, by name only: domain or HTTPS on the IP address, email, offsite backups, notifications,
+  demo login, automatic updates, control panel, logs, graphs, Spamhaus key, Cloudflare.
+
+Nothing that identifies you or your site: no domain, IP or email addresses, names, passwords, settings you typed
+in, or content. Google's form doesn't show the developers where a report came from, and only the totals are
+published.
+
+`sudo plone-stats --show` prints exactly what would be sent, `sudo plone-stats` says whether it's on, and
+`sudo plone-stats off` stops it (and forgets the ID). The code is in `src/StackScript`, under "Usage statistics".
 
 ## Removing the box
 

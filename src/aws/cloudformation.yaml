@@ -77,6 +77,10 @@ Metadata:
         Parameters:
           - ControlPanel
       - Label:
+          default: Usage statistics (optional)
+        Parameters:
+          - ShareStats
+      - Label:
           default: Advanced (leave as is)
         Parameters:
           - PloneVersion
@@ -152,6 +156,8 @@ Metadata:
         default: OpenTelemetry token
       ControlPanel:
         default: Control panel (preview)
+      ShareStats:
+        default: Usage statistics
       PloneVersion:
         default: Plone backend image tag
       VoltoVersion:
@@ -408,6 +414,12 @@ Parameters:
     Description: >-
       A page in your browser that shows how your site is doing, with a few buttons, at
       https://<your site>:8443. Its login is saved next to the admin password.
+  ShareStats:
+    Type: String
+    Default: "no"
+    AllowedValues: ["yes", "no"]
+    Description: >-
+      Once a week, tell the Plone in a Box developers which release, provider, server size, versions and features this server uses. Nothing that identifies you or your site: no domain, addresses, names, passwords or content. This would really help the developers and the Plone community understand what people need. See what is sent with sudo plone-stats --show; stop with sudo plone-stats off.
   PloneVersion:
     Type: String
     Default: "6.2"
@@ -554,9 +566,10 @@ Resources:
             METRICS_USER='${MetricsUser}'
             METRICS_TOKEN="$(d '${MetricsTokenB64}')"
             CONTROL_PANEL='${ControlPanel}'
+            SHARE_STATS='${ShareStats}'
             export ADMIN_PASSWORD DOMAIN LETSENCRYPT_EMAIL SITE_TIMEZONE SITE_LANGUAGE STARTER_CONTENT PLONE_VERSION VOLTO_VERSION ADDONS FRONTEND_IMAGE BACKEND_IMAGE REGISTRY_USER REGISTRY_TOKEN DEMO_USER DEMO_PASSWORD DEMO_ROLES AUTO_UPDATE NOTIFY_URL
             export SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD EMAIL_FROM REPORT_EMAIL SPAMHAUS_KEY
-            export LOG_SERVER LOG_TOKEN LOG_REQUESTS METRICS_ENDPOINT METRICS_USER METRICS_TOKEN CONTROL_PANEL
+            export LOG_SERVER LOG_TOKEN LOG_REQUESTS METRICS_ENDPOINT METRICS_USER METRICS_TOKEN CONTROL_PANEL SHARE_STATS
             SCRIPT_URL='https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/${Release}/src/StackScript'
             SCRIPT=$(mktemp)
             if ! curl --fail --silent --show-error --location --retry 10 --retry-delay 5 --retry-all-errors \

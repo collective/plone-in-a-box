@@ -1,6 +1,12 @@
 2.28 (unreleased)
 -----------------
 
+- **Usage statistics, if you want to help (off unless you turn them on):**
+  once a week, the server tells the developers which release, provider,
+  server size, versions and features it uses, and nothing that identifies
+  you or your site. `sudo plone-stats --show` shows exactly what's sent, and
+  `sudo plone-stats off` stops it.
+
 - **News by email:** box@plone.org, an announcements-only list for releases
   and changes to make, linked from the start page, the README, the setup
   guide, the credentials file and the update report emails.
