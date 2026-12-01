@@ -35,6 +35,7 @@ IMAGE_OWNER = "collective"
 SITE = "https://collective.github.io/plone-in-a-box"
 REPO = "https://github.com/tkimnguyen/plone-in-a-box"
 DISCORD = "https://discord.gg/jRrsnYkNvS"
+NEWS_GROUP = "https://groups.google.com/a/plone.org/g/box"  # box@plone.org, announcements only
 DISCORD_CHANNEL = "https://discord.com/channels/786421998426521600/903993234248835082"  # opens only for people already in the Plone Discord
 LINODE_STACKSCRIPT = "931893"
 TEMPLATE_URL = "https://plone-in-a-box-templates.s3.us-east-1.amazonaws.com/latest/cloudformation.yaml"
@@ -672,6 +673,8 @@ choose.</td></tr>
 <ul>
 <li><a href="slides/">The slides</a>: Plone in a Box™ in a few minutes</li>
 <li><a href="try/">Try a Plone add-on</a> on a site of your own</li>
+<li><a href="{NEWS_GROUP}">Get the news by email</a>: new releases and changes to make, a few emails a month
+(or send an email to <code>box+subscribe@plone.org</code>)</li>
 <li><a href="{GUIDE}">The setup guide</a>, and the code, on <a href="{REPO}">GitHub</a></li>
 </ul>
 """

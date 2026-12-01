@@ -1,0 +1,42 @@
+name: Usage counts
+
+# Collects the public usage counts (Linode deploys, image downloads, GitHub traffic) every day into
+# usage.csv and README.md on the usage-stats branch. See scripts/usage-stats.py. GitHub keeps traffic
+# for 14 days only, so a gap of more than two weeks loses some.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  collect:
+    if: github.repository == 'tkimnguyen/plone-in-a-box'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the usage-stats branch, or start it
+        run: |
+          if git ls-remote --exit-code --heads origin usage-stats >/dev/null; then
+            git fetch --depth=1 origin usage-stats
+            git worktree add stats FETCH_HEAD
+          else
+            git worktree add --detach stats
+            git -C stats checkout --orphan usage-stats
+            git -C stats rm -rfq .
+          fi
+      - name: Collect
+        env:
+          # Traffic needs push access to both repositories, which the workflow's own token doesn't have.
+          GH_TOKEN: ${{ secrets.USAGE_STATS_TOKEN }}
+        run: python3 scripts/usage-stats.py stats/usage.csv stats/README.md
+      - name: Save
+        run: |
+          cd stats
+          git add usage.csv README.md
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -qm "Usage counts for $(date -u +%F)"
+          git push origin HEAD:usage-stats

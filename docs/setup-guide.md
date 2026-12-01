@@ -891,6 +891,10 @@ Whether you need to do anything:
 When the Plone version your site runs stops getting security fixes, you need to move to a newer one; the
 notices don't tell you that yet, so keep an eye on Plone's release schedule.
 
+For news of Plone in a Box itself (new releases, and changes you need to make), join
+[box@plone.org](https://groups.google.com/a/plone.org/g/box), an announcements-only list with a few emails a month:
+on its page, or by sending an email to `box+subscribe@plone.org`.
+
 To check for new posts now: `sudo plone-security-notices`. To turn the notices off (and with them the same-day
 updates):
 
