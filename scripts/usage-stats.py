@@ -9,6 +9,8 @@ Nothing here touches anyone's server. It reads counts the providers and GitHub k
   (no login needed). The test deploys use a private StackScript, so they aren't counted.
 * GHCR: the "Total downloads" of each image package, from its public page (no API has it). It counts
   every pull, including CI and the weekly updates, so it's a rough measure.
+* Usage reports: the published totals of the opt-in reports that servers send (plone-stats), when their owners
+  turned usage statistics on.
 * GitHub: views and clones of the repositories, a day at a time (the summary leaves clones out: most come
   from automated services that copy public repositories). GitHub keeps only the last 14 days,
   so this needs to run at least weekly. It needs a token with push access (GH_TOKEN); without one,
@@ -28,6 +30,11 @@ import urllib.request
 LINODE_STACKSCRIPTS = {931893: "Plone in a Box", 692002: "deprecated duplicate"}
 PACKAGES = ["collective/plone-in-a-box-frontend", "collective/plone-in-a-box-backend"]
 REPOS = ["tkimnguyen/plone-in-a-box", "collective/plone-in-a-box"]
+# The Totals tab of the usage reports' spreadsheet, published as CSV: only the totals of the servers whose owners
+# turned usage statistics on (plone-stats), counted from each server's newest report. The reports themselves stay
+# private.
+REPORT_TOTALS = ("https://docs.google.com/spreadsheets/d/e/2PACX-1vR2QfM2HZHZ5MA0ZtxYh9WrPi8Jn8eZqhTmPEscbkw8GkwsWqAFAv7rWA8"
+                 "PBhYA4y59FLZoyYwMe3MG/pub?gid=1815799459&single=true&output=csv")
 ADDONS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "addons.yml")
 
 
@@ -107,6 +114,24 @@ def traffic(token):
     return rows
 
 
+def report_totals(today):
+    """Rows from the published totals of the opt-in usage reports: (what, value, servers)."""
+    try:
+        text = get(REPORT_TOTALS)
+    except urllib.error.URLError as e:
+        print(f"Usage report totals: {e}", file=sys.stderr)
+        return []
+    rows = []
+    for r in list(csv.reader(text.splitlines()))[1:]:
+        if len(r) < 3 or r[2].startswith("#") or r[1] == "(none)":
+            continue
+        try:
+            rows.append((today, "reports", f"{r[0]}: {r[1]}", "servers", int(float(r[2]))))
+        except ValueError:
+            continue
+    return rows
+
+
 def merge(path, new):
     rows = {}
     if os.path.exists(path):
@@ -129,6 +154,10 @@ def summary(rows, today):
     for (date, source, item, metric), value in sorted(rows.items()):
         if source in ("linode", "ghcr"):
             latest[(source, item, metric)] = (date, value)
+    reports = {}
+    for (date, source, item, metric), value in rows.items():
+        if source == "reports" and date == today:
+            reports[item] = value
     lines = ["# Plone in a Box usage counts", "",
              f"Updated {today} by `scripts/usage-stats.py`; every row is in `usage.csv`.", "",
              "## Servers created on Linode", "",
@@ -137,6 +166,16 @@ def summary(rows, today):
         if source == "linode" and metric == "deploys_total":
             active = latest.get((source, item, "deploys_active"), (date, ""))[1]
             lines.append(f"| {item} | {value} | {active} | {date} |")
+    lines += ["", "## Servers that send usage statistics", "",
+              "Only servers whose owners turned usage statistics on (`plone-stats`), each counted once, from its newest "
+              "report; a server that hasn't reported for 8 days no longer counts as reporting.", ""]
+    if reports:
+        lines += ["| What | Value | Servers |", "|---|---|---:|"]
+        for item, value in sorted(reports.items(), key=lambda kv: (kv[0].split(": ")[0] != "servers", kv[0])):
+            what, _, val = item.partition(": ")
+            lines.append(f"| {what} | {val} | {value} |")
+    else:
+        lines.append("No totals today.")
     lines += ["", "## Image downloads (every pull, including CI and weekly updates)", "",
               "| Package | Downloads | As of |", "|---|---:|---|"]
     for (source, item, metric), (date, value) in latest.items():
@@ -165,7 +204,7 @@ def main(argv):
         sys.exit(__doc__)
     today = datetime.date.today().isoformat()
     token = os.environ.get("GH_TOKEN", "")
-    new = linode(today) + ghcr(today) + traffic(token)
+    new = linode(today) + ghcr(today) + traffic(token) + report_totals(today)
     rows = merge(argv[1], new)
     with open(argv[2], "w", encoding="utf-8") as f:
         f.write(summary(rows, today))
