@@ -287,3 +287,5 @@ Plone in a Box™: automatic for the people!
 The code: **github.com/collective/plone-in-a-box**
 
 Questions and ideas: **#plone-in-a-box** on the Plone Discord, **discord.gg/jRrsnYkNvS**
+
+News by email: [**box@plone.org**](https://groups.google.com/a/plone.org/g/box)

@@ -163,7 +163,8 @@ Volto front end and PostgreSQL) behind nginx.
   login.
 
 Questions, ideas, or stuck? Come and talk in the **[#plone-in-a-box](https://discord.com/channels/786421998426521600/903993234248835082)** channel on
-[the Plone Discord](https://discord.gg/jRrsnYkNvS).
+[the Plone Discord](https://discord.gg/jRrsnYkNvS). For news of new releases and changes to make, by email, join
+**[box@plone.org](https://groups.google.com/a/plone.org/g/box)**: a few emails a month, announcements only.
 
 ## Once your site is running
 
@@ -236,7 +237,9 @@ Development and releases happen at [tkimnguyen/plone-in-a-box](https://github.co
 which is mirrored to [collective/plone-in-a-box](https://github.com/collective/plone-in-a-box) after each release.
 Release notes are on the [Releases page](https://github.com/tkimnguyen/plone-in-a-box/releases), and
 [CHANGES.md](CHANGES.md) lists the changes in every version. Both repositories have the same version tags. New
-releases are announced in **[#plone-in-a-box](https://discord.com/channels/786421998426521600/903993234248835082)** on [the Plone Discord](https://discord.gg/jRrsnYkNvS).
+releases are announced in **[#plone-in-a-box](https://discord.com/channels/786421998426521600/903993234248835082)** on [the Plone Discord](https://discord.gg/jRrsnYkNvS),
+and by email to **[box@plone.org](https://groups.google.com/a/plone.org/g/box)**, an announcements-only list (join on
+its page, or send an email to `box+subscribe@plone.org`).
 
 Maintainers: see [RELEASING.md](RELEASING.md) for testing (including automated test deploys), releasing and syncing
 to `collective/plone-in-a-box`.
