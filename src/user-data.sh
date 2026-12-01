@@ -115,6 +115,12 @@ export METRICS_TOKEN=''
 # your site is doing, with a few buttons, at https://<your site>:8443. Its
 # login is saved next to the admin password.
 export CONTROL_PANEL='no'
+# Usage statistics: 'yes' tells the Plone in a Box developers, once a week,
+# which release, provider, server size, versions and features this server uses.
+# Nothing that identifies you or your site (no domain, addresses, names,
+# passwords or content). This would really help the developers and the Plone
+# community understand what people need. See what's sent: sudo plone-stats --show
+export SHARE_STATS='no'
 
 # --- No need to edit below this line -----------------------------------------
 

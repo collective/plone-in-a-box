@@ -43,6 +43,7 @@
 # <UDF name="METRICS_USER" label="Graphs: your instance ID or user (Grafana Cloud), or header:NAME for a service that takes the token in a header (header:api-key for New Relic)" default="" />
 # <UDF name="METRICS_TOKEN" label="Graphs: the service's token" default="" />
 # <UDF name="CONTROL_PANEL" label="Control panel (preview): a page in your browser that shows how your site is doing, with a few buttons, on port 8443 of the site address. Its login is saved next to the admin password" oneOf="yes,no" default="no" />
+# <UDF name="SHARE_STATS" label="Usage statistics, optional: once a week, tell the Plone in a Box developers which release, provider, server size, versions and features this server uses. Nothing that identifies you or your site: no domain, addresses, names, passwords or content. This would really help the developers and the Plone community understand what people need. See exactly what is sent with sudo plone-stats --show, and stop it with sudo plone-stats off" oneOf="yes,no" default="no" />
 #
 # After provisioning finishes, open the site and log in as "admin" with the
 # password you chose. If you left it empty, a password is generated: log in over
@@ -50,6 +51,8 @@
 
 set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
+# This script's release, saved on the server for plone-stats (RELEASING.md step 1 changes it).
+THIS_RELEASE='2.27'
 
 # Keep a copy of all output in one place on every provider.
 LOG_FILE=/var/log/plone-in-a-box.log
@@ -146,6 +149,11 @@ METRICS_TOKEN="$(printf '%s' "${METRICS_TOKEN:-}" | tr -d ' \t\r\n')"
 case "${CONTROL_PANEL:-no}" in
   [Yy]|[Yy][Ee][Ss]|[Tt]rue|1|[Oo]n) CONTROL_PANEL=yes ;;
   *) CONTROL_PANEL=no ;;
+esac
+# Usage statistics (plone-stats): off unless set to yes.
+case "${SHARE_STATS:-no}" in
+  [Yy]|[Yy][Ee][Ss]|[Tt]rue|1|[Oo]n) SHARE_STATS=yes ;;
+  *) SHARE_STATS=no ;;
 esac
 # Automatic updates (plone-update.timer): on unless set to no.
 case "${AUTO_UPDATE:-yes}" in
@@ -343,7 +351,7 @@ if [[ -f /var/run/reboot-required && ! -e "$RESUME_DIR/restarted" ]]; then
     cp "$0" "$RESUME_DIR/setup.sh"
     (
       umask 077
-      for var in ADMIN_PASSWORD DOMAIN LETSENCRYPT_EMAIL SITE_TIMEZONE SITE_LANGUAGE STARTER_CONTENT PLONE_VERSION VOLTO_VERSION POSTGRES_VERSION ADDONS FRONTEND_IMAGE BACKEND_IMAGE REGISTRY_USER REGISTRY_TOKEN DEMO_USER DEMO_PASSWORD DEMO_ROLES AUTO_UPDATE NOTIFY_URL SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD EMAIL_FROM REPORT_EMAIL SPAMHAUS_KEY LOG_SERVER LOG_TOKEN LOG_REQUESTS METRICS_ENDPOINT METRICS_USER METRICS_TOKEN CONTROL_PANEL LETSENCRYPT_STAGING STARTED_AT; do
+      for var in ADMIN_PASSWORD DOMAIN LETSENCRYPT_EMAIL SITE_TIMEZONE SITE_LANGUAGE STARTER_CONTENT PLONE_VERSION VOLTO_VERSION POSTGRES_VERSION ADDONS FRONTEND_IMAGE BACKEND_IMAGE REGISTRY_USER REGISTRY_TOKEN DEMO_USER DEMO_PASSWORD DEMO_ROLES AUTO_UPDATE NOTIFY_URL SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD EMAIL_FROM REPORT_EMAIL SPAMHAUS_KEY LOG_SERVER LOG_TOKEN LOG_REQUESTS METRICS_ENDPOINT METRICS_USER METRICS_TOKEN CONTROL_PANEL SHARE_STATS LETSENCRYPT_STAGING STARTED_AT; do
         printf 'export %s=%q\n' "$var" "${!var}"
       done > "$RESUME_DIR/settings"
     )
@@ -3047,6 +3055,181 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 EOF
+# Usage statistics: sudo plone-stats, and once a week through plone-stats.timer
+# when the server's owner turned them on (SHARE_STATS=yes, or sudo plone-stats on).
+cat > /usr/local/bin/plone-stats <<'PLONE_STATS_EOF'
+#!/bin/bash
+# Anonymous usage statistics for the Plone in a Box developers, only when
+# turned on. Once a week (plone-stats.timer), the answers that
+# "sudo plone-stats --show" prints go to the developers' Google Form: a random
+# ID made on this server, the release, provider, region, server size, Ubuntu,
+# Plone and Volto versions, add-ons from the Plone in a Box catalog, and which
+# features are on. Nothing that identifies the site or its owner: no domain,
+# IP or email addresses, names, passwords, or content.
+#
+#   sudo plone-stats          whether it's on
+#   sudo plone-stats --show   what would be sent
+#   sudo plone-stats on|off   turn it on or off
+#   sudo plone-stats send     send now (only when on)
+set -uo pipefail
+[[ $EUID -eq 0 ]] || { echo "Please run this with sudo: sudo plone-stats ${1:-}" >&2; exit 1; }
+FORM=https://docs.google.com/forms/d/e/1FAIpQLSeN9j3B8ZEXnFpf2_wHZgzIx_lmLHlBf6RvFIEkAEw5EgRkWA/formResponse
+APP_DIR=/opt/plone
+STATE_DIR=/var/lib/plone-in-a-box
+ID_FILE="$STATE_DIR/stats-id"   # there while statistics are on
+compose() { docker compose --project-directory "$APP_DIR" "$@"; }
+env_value() { sed -n "s/^$1='\(.*\)'\$/\1/p" "$APP_DIR/.env" 2>/dev/null; }
+
+# The form's question for each answer.
+declare -A ENTRY=([id]=2127538357 [event]=803022145 [release]=1988903357 [provider]=1760008161
+  [size]=981061341 [region]=1701971029 [ubuntu]=1543965127 [plone]=1842955473 [volto]=1264706556
+  [addons]=1338401066 [features]=1072853104)
+
+# provider and region from cloud-init's public instance data, else the
+# machine's maker.
+cloud() {
+  python3 - "$1" <<'PY' 2>/dev/null
+import json, sys
+try:
+    v1 = json.load(open("/run/cloud-init/instance-data.json")).get("v1", {})
+except Exception:
+    v1 = {}
+if sys.argv[1] == "provider":
+    name = (v1.get("cloud_name") or v1.get("platform") or "").lower()
+    if name in ("", "none", "unknown", "nocloud"):
+        try:
+            name = open("/sys/class/dmi/id/sys_vendor").read().strip().lower()
+        except OSError:
+            name = ""
+    for known in ("linode", "akamai", "digitalocean", "hetzner", "amazon", "aws", "ec2"):
+        if known in name:
+            name = {"akamai": "linode", "amazon": "aws", "ec2": "aws"}.get(known, known)
+            break
+    print(name or "other")
+else:
+    print(v1.get("region") or v1.get("availability_zone") or "")
+PY
+}
+
+answers() {
+  local event=$1 mem frontend backend tag pkgs addons=() features=() url plone volto provider region
+  printf 'id\t%s\n' "$(cat "$ID_FILE" 2>/dev/null || echo "(made when turned on)")"
+  printf 'event\t%s\n' "$event"
+  printf 'release\t%s\n' "$(cat "$STATE_DIR/release" 2>/dev/null || echo "?")"
+  provider=$(cloud provider) region=$(cloud region)
+  # Hetzner's and DigitalOcean's cloud-init data may leave the region out; their metadata services have it.
+  if [[ -z "$region" && "$provider" == hetzner ]]; then
+    region=$(curl -fsS -m 5 http://169.254.169.254/hetzner/v1/metadata/availability-zone 2>/dev/null)
+    region=${region%%-dc*}
+  elif [[ -z "$region" && "$provider" == digitalocean ]]; then
+    region=$(curl -fsS -m 5 http://169.254.169.254/metadata/v1/region 2>/dev/null)
+  fi
+  printf 'provider\t%s\n' "$provider"
+  printf 'region\t%s\n' "${region//[^a-z0-9-]/}"
+  mem=$(awk '/^MemTotal:/ { printf "%.0f", $2 / 1048576 + 0.4 }' /proc/meminfo)
+  printf 'size\t%s GB, %s CPU\n' "${mem:-?}" "$(nproc)"
+  printf 'ubuntu\t%s\n' "$(sed -n 's/^VERSION_ID="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' /etc/os-release)"
+  plone=$(compose exec -T backend /app/bin/python -c \
+    'from importlib.metadata import version; print(version("Products.CMFPlone"))' 2>/dev/null) || plone="?"
+  volto=$(compose exec -T frontend node -p 'require("@plone/volto/package.json").version' 2>/dev/null) \
+    || { volto=$(compose exec -T frontend node -p 'require("@plone/aurora/package.json").version' 2>/dev/null) && volto="aurora ${volto}"; } \
+    || volto="?"
+  printf 'plone\t%s\n' "${plone:-?}"
+  printf 'volto\t%s\n' "${volto:-?}"
+  # Add-ons: only the names of the catalog's ready-made images; other images
+  # and backend add-ons are counted, not named.
+  frontend=$(env_value FRONTEND_IMAGE) backend=$(env_value BACKEND_IMAGE)
+  case "$frontend" in
+    "") ;;
+    ghcr.io/collective/plone-in-a-box-frontend:*-*) tag=${frontend##*:}; addons+=("${tag#*-}") ;;
+    *) addons+=(own-frontend) ;;
+  esac
+  case "$backend" in
+    "") ;;
+    ghcr.io/collective/plone-in-a-box-backend:*-*) tag=${backend##*:}; addons+=("${tag#*-}") ;;
+    *) addons+=(own-backend) ;;
+  esac
+  read -ra pkgs <<<"$(env_value ADDONS)"
+  (( ${#pkgs[@]} )) && addons+=("backend-addons:${#pkgs[@]}")
+  printf 'addons\t%s\n' "$(IFS=,; echo "${addons[*]}")"
+  url=$(cat "$STATE_DIR/site-url" 2>/dev/null)
+  if [[ "$url" =~ ^https://[0-9.]+/?$ || "$url" =~ ^https://\[ ]]; then features+=(https-ip)
+  elif [[ "$url" == https://* ]]; then features+=(domain); fi
+  [[ -s "$STATE_DIR/report-email" ]] && features+=(email)
+  [[ -e "$STATE_DIR/offsite" ]] && features+=(offsite-backups)
+  [[ -s "$STATE_DIR/notify-url" ]] && features+=(notifications)
+  [[ -s "$STATE_DIR/demo-user" ]] && features+=(demo-login)
+  systemctl is-enabled -q plone-update.timer 2>/dev/null && features+=(auto-updates)
+  systemctl is-active -q plone-panel 2>/dev/null && features+=(control-panel)
+  [[ -e "$STATE_DIR/syslog" ]] && features+=(logs)
+  [[ -e "$STATE_DIR/otel" ]] && features+=(graphs)
+  [[ -s "$STATE_DIR/spamhaus-key" ]] && features+=(spamhaus-key)
+  [[ -e "$STATE_DIR/cloudflare-ranges" ]] && features+=(cloudflare)
+  printf 'features\t%s\n' "$(IFS=,; echo "${features[*]}")"
+}
+
+send() {
+  local event=$1 args=() name value
+  [[ -s "$ID_FILE" ]] || return 0
+  while IFS=$'\t' read -r name value; do
+    args+=(--data-urlencode "entry.${ENTRY[$name]}=${value}")
+  done < <(answers "$event")
+  if curl -fsS -m 30 --retry 3 --retry-all-errors -o /dev/null "${args[@]}" "$FORM"; then
+    date '+%F %T' > "$STATE_DIR/stats-sent"
+  else
+    echo "Sending the usage statistics didn't work; the next try is next week." >&2
+    return 1
+  fi
+}
+
+case "${1:-}" in
+  --show|show)
+    echo "Usage statistics are $([[ -s "$ID_FILE" ]] && echo on || echo off). Once a week, when on, these go to the Plone in a Box developers:"
+    answers weekly | while IFS=$'\t' read -r name value; do printf '  %-9s %s\n' "$name:" "$value"; done ;;
+  on)
+    [[ -s "$ID_FILE" ]] || { umask 077; cat /proc/sys/kernel/random/uuid > "$ID_FILE"; }
+    systemctl enable --now plone-stats.timer >/dev/null 2>&1
+    send "${2:-on}"
+    echo "Usage statistics are on: thank you! See what's sent: sudo plone-stats --show. Stop: sudo plone-stats off" ;;
+  off)
+    rm -f "$ID_FILE" "$STATE_DIR/stats-sent"
+    systemctl disable --now plone-stats.timer >/dev/null 2>&1
+    echo "Usage statistics are off. Nothing more is sent." ;;
+  send)
+    send "${2:-weekly}" ;;
+  "")
+    if [[ -s "$ID_FILE" ]]; then
+      echo "Usage statistics are on (last sent: $(cat "$STATE_DIR/stats-sent" 2>/dev/null || echo never)). See what's sent: sudo plone-stats --show. Stop: sudo plone-stats off"
+    else
+      echo "Usage statistics are off. They would really help the Plone in a Box developers and the Plone community understand what people need. See what would be sent: sudo plone-stats --show. Turn on: sudo plone-stats on"
+    fi ;;
+  *) echo "Usage: sudo plone-stats [--show | on | off | send]" >&2; exit 2 ;;
+esac
+PLONE_STATS_EOF
+chmod 755 /usr/local/bin/plone-stats
+cat > /etc/systemd/system/plone-stats.service <<'EOF'
+[Unit]
+Description=Plone in a Box: anonymous usage statistics, when turned on
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/plone-stats send weekly
+EOF
+cat > /etc/systemd/system/plone-stats.timer <<'EOF'
+[Unit]
+Description=Weekly anonymous usage statistics, when turned on
+
+[Timer]
+# At a random time in the week, so that not every server sends at once.
+OnCalendar=Mon *-*-* 00:00:00
+RandomizedDelaySec=6d
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
 # Restarts: Ubuntu installs security updates every day but never restarts, so
 # a new kernel waits until someone runs sudo reboot. plone-reboot.timer
 # restarts the server at night when updates need it, after any backup or
@@ -5148,6 +5331,19 @@ if [[ "$NEW_ADMIN_PASSWORD_SET" == 0 && "$CONTROL_PANEL" == yes ]]; then
   fi
 fi
 
+# --- Usage statistics ------------------------------------------------------------
+printf '%s\n' "$THIS_RELEASE" > /var/lib/plone-in-a-box/release
+STATS_LINE=""
+if [[ "$NEW_ADMIN_PASSWORD_SET" == 0 && "$SHARE_STATS" == yes ]]; then
+  /usr/local/bin/plone-stats on setup >/dev/null 2>&1 || true
+  if [[ -s /var/lib/plone-in-a-box/stats-sent ]]; then
+    log "Usage statistics are on, and the first report was sent: thank you"
+  else
+    log "Usage statistics are on; the first report didn't go through, the next try is next week"
+  fi
+  STATS_LINE="Usage statistics: on, thank you (sudo plone-stats --show shows what's sent; sudo plone-stats off stops it)"
+fi
+
 # --- Done ----------------------------------------------------------------------
 
 if [[ "$NEW_ADMIN_PASSWORD_SET" == 0 ]]; then
@@ -5179,6 +5375,7 @@ ${MAIL_LINE}
 ${LOGS_LINE}
 ${GRAPHS_LINE}
 ${PANEL_LINE}
+${STATS_LINE}
 ${BLOCKLIST_LINES}News:      Plone in a Box releases and changes to make, by email, a few a month: https://groups.google.com/a/plone.org/g/box (or email box+subscribe@plone.org)
 Store the password in a password manager, then delete this file.
 Stack files: ${APP_DIR} (docker compose --project-directory ${APP_DIR} ps)

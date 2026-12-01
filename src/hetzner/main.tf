@@ -271,6 +271,12 @@ variable "control_panel" {
   default     = false
 }
 
+variable "share_stats" {
+  description = "Once a week, tell the Plone in a Box developers which release, provider, server size, versions and features this server uses. Nothing that identifies you or your site: no domain, addresses, names, passwords or content. This would really help the developers and the Plone community understand what people need. See what is sent with sudo plone-stats --show; stop with sudo plone-stats off."
+  type        = bool
+  default     = false
+}
+
 variable "metrics_token" {
   description = "The OpenTelemetry service's token."
   type        = string
@@ -395,6 +401,7 @@ resource "hcloud_server" "plone" {
     "export METRICS_USER=\"$(echo ${base64encode(var.metrics_user)} | base64 -d)\"",
     "export METRICS_TOKEN=\"$(echo ${base64encode(var.metrics_token)} | base64 -d)\"",
     "export CONTROL_PANEL=${var.control_panel ? "yes" : "no"}",
+    "export SHARE_STATS=${var.share_stats ? "yes" : "no"}",
     "url=https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/${var.release}/src/StackScript",
     "if ! curl -fsSL --retry 10 --retry-delay 5 --retry-all-errors -o /root/plone-in-a-box.sh \"$url\"; then",
     "  echo \"[plone-in-a-box] Could not download $url\" | tee -a /var/log/plone-in-a-box.log >&2",
