@@ -10,6 +10,7 @@ on:
 
 permissions:
   contents: write
+  id-token: write  # to read the Launch Stack template's access logs in AWS (scripts/aws-usage-logs-setup.sh)
 
 jobs:
   collect:
@@ -27,6 +28,23 @@ jobs:
             git -C stats checkout --orphan usage-stats
             git -C stats rm -rfq .
           fi
+      # The template bucket's access logs of the last three days, when the role is set up.
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        if: vars.AWS_USAGE_LOGS_ROLE_ARN != ''
+        with:
+          role-to-assume: ${{ vars.AWS_USAGE_LOGS_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Copy the Launch Stack template's access logs
+        if: vars.AWS_USAGE_LOGS_ROLE_ARN != ''
+        run: |
+          account=$(aws sts get-caller-identity --query Account --output text)
+          for days in 1 2 3; do
+            day=$(date -u -d "$days days ago" +%Y/%m/%d)
+            aws s3 cp --recursive --quiet \
+              "s3://plone-in-a-box-template-logs/template-access/$account/us-east-1/plone-in-a-box-templates/$day/" \
+              "$RUNNER_TEMP/aws-logs/$day/" || echo "No logs for $day"
+          done
+          echo "AWS_LOGS_DIR=$RUNNER_TEMP/aws-logs" >> "$GITHUB_ENV"
       - name: Collect
         env:
           # Traffic needs push access to both repositories, which the workflow's own token doesn't have.

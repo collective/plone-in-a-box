@@ -182,6 +182,18 @@ In the AWS console (Plone Foundation account), region **US East (N. Virginia) us
    ```
    Everything in this bucket is public, so only put CloudFormation templates in it.
 
+### One-time setup of the Launch Stack counts
+
+The daily usage counts (`.github/workflows/usage-stats.yml`) count how often the Launch Stack template is fetched,
+from the template bucket's S3 access logs. In the AWS console (Plone Foundation account), region **US East (N.
+Virginia) us-east-1**, open **CloudShell** (the `>_` icon at the top), upload
+[`scripts/aws-usage-logs-setup.sh`](scripts/aws-usage-logs-setup.sh) (**Actions → Upload file**), and run
+`bash aws-usage-logs-setup.sh`. It makes a private bucket for the logs (deleted after 60 days), turns on access
+logging for `plone-in-a-box-templates`, and makes a role that only this repository's jobs on `main` can use, to read
+the logs. Then, in tkimnguyen/plone-in-a-box: **Settings → Secrets and variables → Actions → Variables → New
+repository variable** `AWS_USAGE_LOGS_ROLE_ARN`, with the ARN it printed. Running it again changes nothing that's
+already right.
+
 ### One-time setup of the Discord notice
 
 When a release's tag reaches collective/plone-in-a-box (the last step of [syncing](#4-sync-collectiveplone-in-a-box)),
