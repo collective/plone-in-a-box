@@ -378,7 +378,7 @@ document.querySelectorAll('.copy').forEach(function (box) {
 """
 
 GENERATED = "<!-- Written by scripts/catalog.py from addons.yml; don't edit by hand. -->"
-FOOTER = f"""Set up by <a href="{REPO}">Plone in a Box</a>, which installs Plone 6 on a cloud server of your own."""
+FOOTER = f"""Set up by <a href="{SITE}/">Plone in a Box</a>, which installs Plone 6 on a cloud server of your own."""
 
 
 def page(title, description, body, footer=FOOTER):
@@ -542,6 +542,10 @@ def index_page(entries):
     body = f"""<h1>Try a Plone add-on</h1>
 <p class="lead">Your own Plone 6 site with one of these add-ons, and a demo login to share, in about 10 minutes, on
 a cloud server of your own.</p>
+<div class="callout">
+<p><strong>Just want Plone?</strong> <a href="{SITE}/">Install Plone 6 with the standard Volto frontend</a>,
+without an add-on.</p>
+</div>
 <ul>
 {items}
 </ul>
