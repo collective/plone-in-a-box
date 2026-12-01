@@ -281,9 +281,10 @@ server itself.
   `.github/workflows/usage-stats.yml`, into the `usage-stats` branch (Linode deploys, image downloads, GitHub
   traffic; traffic needs the `USAGE_STATS_TOKEN` secret). Still to do: Launch Stack counts from S3 access logs on
   the template bucket; opt-in weekly reports from servers (off unless ticked; a random ID, release, provider, size,
-  versions, catalog add-ons and yes/no features only; `plone-stats --show`; perhaps sent to a Google Form so no
-  server of our own is needed, with a GitHub Action publishing the totals); and the box@plone.org announcements
-  group (needs plone.org's admins), linked from the start page, credentials file, welcome page and update email.
+  versions, catalog add-ons and yes/no features only; `plone-stats --show`; sent to a Google Form (decided
+  2026-12-01: no server of our own, and no email, which would reveal the domain), with a GitHub Action publishing
+  only the totals); and box@plone.org, **announcements only** (decided 2026-12-01: discussion stays on Discord and
+  the forum; needs plone.org's admins), linked from the start page, credentials file, welcome page and update email.
 - [ ] **OpenTelemetry.** Decided for the release after 2.25: see "OpenTelemetry, and launch fields for logs"
   above. Logs went first, as syslog (2.25, `plone-syslog`).
 - [ ] **Other Plone best practices.** Review the box against current Plone deployment recommendations
