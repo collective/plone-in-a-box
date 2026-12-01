@@ -52,7 +52,7 @@
 set -Eeuo pipefail
 export DEBIAN_FRONTEND=noninteractive
 # This script's release, saved on the server for plone-stats (RELEASING.md step 1 changes it).
-THIS_RELEASE='2.27'
+THIS_RELEASE='2.28'
 
 # Keep a copy of all output in one place on every provider.
 LOG_FILE=/var/log/plone-in-a-box.log
@@ -4448,7 +4448,7 @@ import subprocess
 import sys
 import time
 
-VERSION = "2.27"
+VERSION = "2.28"
 STATE = "/var/lib/plone-in-a-box"
 BACKUPS = "/var/backups/plone"
 PROTOCOLS = ("2025-06-18", "2025-03-26", "2024-11-05")
