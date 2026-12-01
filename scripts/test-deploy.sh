@@ -1136,6 +1136,7 @@ fi
 
 if (( STATS )); then
   stats_show=$(rssh "plone-stats --show" 2>/dev/null)
+  say "What plone-stats sends:"$'\n'"$stats_show"
   check "setup turned on usage statistics (credentials file)" rssh "grep -q '^Usage statistics: on' /root/plone-credentials.txt"
   check "setup sent the first usage report" rssh "test -s /var/lib/plone-in-a-box/stats-sent"
   check "plone-stats --show lists the release, versions and features" \
