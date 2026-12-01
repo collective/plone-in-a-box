@@ -3095,17 +3095,21 @@ try:
 except Exception:
     v1 = {}
 if sys.argv[1] == "provider":
-    name = (v1.get("cloud_name") or v1.get("platform") or "").lower()
-    if name in ("", "none", "unknown", "nocloud"):
-        try:
-            name = open("/sys/class/dmi/id/sys_vendor").read().strip().lower()
-        except OSError:
-            name = ""
-    for known in ("linode", "akamai", "digitalocean", "hetzner", "amazon", "aws", "ec2"):
-        if known in name:
-            name = {"akamai": "linode", "amazon": "aws", "ec2": "aws"}.get(known, known)
+    # cloud-init names the provider, or only how it got its settings (DigitalOcean: configdrive);
+    # then the machine's maker says.
+    try:
+        vendor = open("/sys/class/dmi/id/sys_vendor").read().strip().lower()
+    except OSError:
+        vendor = ""
+    names = {"linode": "linode", "akamai": "linode", "digitalocean": "digitalocean", "hetzner": "hetzner",
+             "amazon": "aws", "aws": "aws", "ec2": "aws"}
+    found = "other"
+    for text in ((v1.get("cloud_name") or "").lower(), (v1.get("platform") or "").lower(), vendor):
+        match = [name for key, name in names.items() if key in text]
+        if match:
+            found = match[0]
             break
-    print(name or "other")
+    print(found)
 else:
     print(v1.get("region") or v1.get("availability_zone") or "")
 PY
