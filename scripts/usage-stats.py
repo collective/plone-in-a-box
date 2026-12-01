@@ -11,6 +11,9 @@ Nothing here touches anyone's server. It reads counts the providers and GitHub k
   every pull, including CI and the weekly updates, so it's a rough measure.
 * Usage reports: the published totals of the opt-in reports that servers send (plone-stats), when their owners
   turned usage statistics on.
+* AWS: how often the Launch Stack template was fetched, a day at a time, from the template bucket's S3 access
+  logs (scripts/aws-usage-logs-setup.sh), when the workflow has copied them into a folder (AWS_LOGS_DIR). Only
+  counts are kept, not the addresses in the logs.
 * GitHub: views and clones of the repositories, a day at a time (the summary leaves clones out: most come
   from automated services that copy public repositories). GitHub keeps only the last 14 days,
   so this needs to run at least weekly. It needs a token with push access (GH_TOKEN); without one,
@@ -132,6 +135,34 @@ def report_totals(today):
     return rows
 
 
+S3_LOG = re.compile(r'^\S+ \S+ \[(\d+)/(\w+)/(\d+):[^\]]*\] \S+ \S+ \S+ (\S+) (\S+) "[^"]*" (\S+) '
+                    r'\S+ \S+ \S+ \S+ \S+ "[^"]*" "([^"]*)"')
+MONTHS = {m: i for i, m in enumerate("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), 1)}
+
+
+def aws_templates(folder):
+    """Launch Stack template fetches per day, from S3 access logs copied into folder (by AWS_LOGS_DIR)."""
+    if not folder or not os.path.isdir(folder):
+        return []
+    counts = {}
+    for root, _dirs, files in os.walk(folder):
+        for name in files:
+            for line in open(os.path.join(root, name), encoding="utf-8", errors="replace"):
+                m = S3_LOG.match(line)
+                if not m:
+                    continue
+                day, month, year, operation, key, status, agent = m.groups()
+                if operation != "REST.GET.OBJECT" or not key.endswith("cloudformation.yaml") or status not in ("200", "304"):
+                    continue
+                agent = agent.lower()
+                who = ("cloudformation" if "cloudformation" in agent else "curl" if agent.startswith("curl")
+                       else "browser" if agent.startswith("mozilla") else "other")
+                date = f"{year}-{MONTHS.get(month, 0):02d}-{int(day):02d}"
+                item = f"{key.split('/')[0]} {who}"
+                counts[(date, item)] = counts.get((date, item), 0) + 1
+    return [(date, "aws-template", item, "gets", n) for (date, item), n in counts.items()]
+
+
 def merge(path, new):
     rows = {}
     if os.path.exists(path):
@@ -176,6 +207,25 @@ def summary(rows, today):
             lines.append(f"| {what} | {val} | {value} |")
     else:
         lines.append("No totals today.")
+    launches = {}
+    for (date, source, item, metric), value in rows.items():
+        if source == "aws-template":
+            d = datetime.date.fromisoformat(date)
+            week = (d - datetime.timedelta(days=d.weekday())).isoformat()
+            who = item.split(" ", 1)[1]
+            launches.setdefault(week, {})
+            launches[week][who] = launches[week].get(who, 0) + value
+    lines += ["", "## Launch Stack on AWS (template fetches by week)", "",
+              "CloudFormation fetches the template to show the Launch Stack page, and probably again to create the "
+              "stack, so this counts interest more than servers. Curl is the release workflow's own check.",
+              ""]
+    if launches:
+        lines += ["| Week of | By CloudFormation | Browsers | Curl | Other |", "|---|---:|---:|---:|---:|"]
+        for week, v in sorted(launches.items(), reverse=True):
+            lines.append(f"| {week} | {v.get('cloudformation', 0)} | {v.get('browser', 0)} | {v.get('curl', 0)} "
+                         f"| {v.get('other', 0)} |")
+    else:
+        lines.append("No logs yet.")
     lines += ["", "## Image downloads (every pull, including CI and weekly updates)", "",
               "| Package | Downloads | As of |", "|---|---:|---|"]
     for (source, item, metric), (date, value) in latest.items():
@@ -204,7 +254,7 @@ def main(argv):
         sys.exit(__doc__)
     today = datetime.date.today().isoformat()
     token = os.environ.get("GH_TOKEN", "")
-    new = linode(today) + ghcr(today) + traffic(token) + report_totals(today)
+    new = linode(today) + ghcr(today) + traffic(token) + report_totals(today) + aws_templates(os.environ.get("AWS_LOGS_DIR"))
     rows = merge(argv[1], new)
     with open(argv[2], "w", encoding="utf-8") as f:
         f.write(summary(rows, today))
