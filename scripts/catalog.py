@@ -349,6 +349,7 @@ li { margin: .3rem 0; }
 .steps { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .6rem 1.2rem .6rem 2.4rem; }
 .callout { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--accent);
   border-radius: 8px; padding: .7rem 1.2rem; margin: 1.4rem 0; }
+.callout-title { font-size: 1.2rem; font-weight: 700; margin: .2rem 0 .3rem; }
 code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
 code { background: var(--code); padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere; }
 pre { background: var(--code); padding: .8rem 5rem .8rem 1rem; border-radius: 6px; overflow-x: auto; margin: 0; }
@@ -577,7 +578,8 @@ def start_page(version, entries):
     linode_url = f"https://cloud.linode.com/stackscripts/{LINODE_STACKSCRIPT}"
     aws = html.escape(AWS_LAUNCH)
     body = f"""<h1>Plone in a Box™</h1>
-<p class="lead">Your own Plone 6 website on a cloud server, without needing a command line.</p>
+<p class="lead">Your own Plone 6 website on a cloud server, without needing a command line.
+Or <a href="try/">try one with an add-on</a> first.</p>
 
 <ol class="steps">
 <li><strong>Pick a provider:</strong> Linode, DigitalOcean, AWS or Hetzner.</li>
@@ -598,8 +600,9 @@ Hetzner.</p>
 paid to the provider. Nothing to install on your computer.</p>
 
 <div class="callout" id="try">
-<p><strong>Try Plone with an add-on:</strong> the <a href="try/">Try It pages</a> fill everything in for
-{try_links}, with a demo login to share.</p>
+<p class="callout-title">Try Plone with an add-on</p>
+<p>The Try It pages fill everything in for {try_links}, with a demo login to share.</p>
+<p><a class="button" href="try/">Try an add-on</a></p>
 </div>
 
 <h2 id="later">No need to decide everything now</h2>
