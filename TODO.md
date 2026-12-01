@@ -277,6 +277,13 @@ server itself.
   saved next to each backup, and the update report warns when the newest backup is more than two days old. AWS
   server backups (2.24): Terraform `backups` (daily EBS snapshots through Data Lifecycle Manager), and the console
   steps for Launch Stack servers, documented. Not in the template, which would then need IAM acknowledgment.
+- [ ] **Usage statistics.** Public counts (2026-12-01): `scripts/usage-stats.py`, daily through
+  `.github/workflows/usage-stats.yml`, into the `usage-stats` branch (Linode deploys, image downloads, GitHub
+  traffic; traffic needs the `USAGE_STATS_TOKEN` secret). Still to do: Launch Stack counts from S3 access logs on
+  the template bucket; opt-in weekly reports from servers (off unless ticked; a random ID, release, provider, size,
+  versions, catalog add-ons and yes/no features only; `plone-stats --show`; perhaps sent to a Google Form so no
+  server of our own is needed, with a GitHub Action publishing the totals); and the box@plone.org announcements
+  group (needs plone.org's admins), linked from the start page, credentials file, welcome page and update email.
 - [ ] **OpenTelemetry.** Decided for the release after 2.25: see "OpenTelemetry, and launch fields for logs"
   above. Logs went first, as syslog (2.25, `plone-syslog`).
 - [ ] **Other Plone best practices.** Review the box against current Plone deployment recommendations
