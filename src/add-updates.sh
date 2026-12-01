@@ -48,7 +48,7 @@ main() {
   # updates don't update Docker, which comes from Docker's own repository.
   if ! docker compose up --help 2>/dev/null | grep -q -- '--wait-timeout'; then
     say "Updating Docker Compose"
-    apt-get update -qq
+    apt-get update -qq || say "Some package lists didn't download; carrying on with the others"
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --only-upgrade docker-compose-plugin >/dev/null
     docker compose up --help 2>/dev/null | grep -q -- '--wait-timeout' \
       || die "Docker Compose is too old for plone-update, and updating it didn't help: $(docker compose version)"
