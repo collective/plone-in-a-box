@@ -9,7 +9,8 @@ Nothing here touches anyone's server. It reads counts the providers and GitHub k
   (no login needed). The test deploys use a private StackScript, so they aren't counted.
 * GHCR: the "Total downloads" of each image package, from its public page (no API has it). It counts
   every pull, including CI and the weekly updates, so it's a rough measure.
-* GitHub: views and clones of the repositories, a day at a time. GitHub keeps only the last 14 days,
+* GitHub: views and clones of the repositories, a day at a time (the summary leaves clones out: most come
+  from automated services that copy public repositories). GitHub keeps only the last 14 days,
   so this needs to run at least weekly. It needs a token with push access (GH_TOKEN); without one,
   it's skipped.
 
@@ -150,11 +151,12 @@ def summary(rows, today):
             weeks.setdefault(key, {})
             col = f"{source[7:]} {metric}"
             weeks[key][col] = weeks[key].get(col, 0) + value
-    lines += ["", "## GitHub traffic by week (unique visitors are summed over the days)", "",
-              "| Week of | Repository | Views | Unique viewers | Clones |", "|---|---|---:|---:|---:|"]
+    lines += ["", "## GitHub visitors by week (unique visitors are summed over the days)", "",
+              "Clones are left out: most come from automated services that copy public repositories, "
+              "so they don't measure use. They're still in `usage.csv`.", "",
+              "| Week of | Repository | Views | Unique viewers |", "|---|---|---:|---:|"]
     for (week, repo), v in sorted(weeks.items(), reverse=True):
-        lines.append(f"| {week} | {repo} | {v.get('views count', 0)} | {v.get('views uniques', 0)} "
-                     f"| {v.get('clones count', 0)} |")
+        lines.append(f"| {week} | {repo} | {v.get('views count', 0)} | {v.get('views uniques', 0)} |")
     return "\n".join(lines) + "\n"
 
 
