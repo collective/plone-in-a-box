@@ -3,7 +3,7 @@
 # Plone in a Box: add automatic updates to a server set up before release 2.12.
 # Run it on the server (in your provider's browser console, or over SSH):
 #
-#   curl -fsSL https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.27/src/add-updates.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.28/src/add-updates.sh | sudo bash
 #
 # It installs plone-update, the weekly plone-update.timer, plone-backup with
 # the nightly plone-backup.timer, plone-restore, plone-offsite, plone-security-notices with
@@ -23,7 +23,7 @@ main() {
   set -euo pipefail
   exec </dev/null
 
-  local PIAB_RELEASE='2.27'
+  local PIAB_RELEASE='2.28'
   local ref=${PIAB_ADD_UPDATES_REF:-$PIAB_RELEASE}
   local APP_DIR=/opt/plone STATE_DIR=/var/lib/plone-in-a-box
   local say_prefix='[plone-in-a-box]'
@@ -48,7 +48,7 @@ main() {
   # updates don't update Docker, which comes from Docker's own repository.
   if ! docker compose up --help 2>/dev/null | grep -q -- '--wait-timeout'; then
     say "Updating Docker Compose"
-    apt-get update -qq
+    apt-get update -qq || say "Some package lists didn't download; carrying on with the others"
     DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --only-upgrade docker-compose-plugin >/dev/null
     docker compose up --help 2>/dev/null | grep -q -- '--wait-timeout' \
       || die "Docker Compose is too old for plone-update, and updating it didn't help: $(docker compose version)"

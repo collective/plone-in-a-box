@@ -38,7 +38,7 @@ style: |
 Your own Plone 6 website on a cloud server,
 easily installed without a command line.
 
-<small>Release 2.27 · November 2026</small>
+<small>Release 2.28 · December 2026</small>
 
 ---
 
@@ -259,6 +259,15 @@ Use Plone in a Box to make it easy for someone to try your Plone add-on or distr
 3. **One button** in your README links to it.
 
 All of them: **collective.github.io/plone-in-a-box/try**, for example Juizi Dashboard and Plone Aurora, Plone's future frontend.
+
+---
+
+## Help shape what comes next
+
+- **Usage statistics, if you want to help:** tick them when you create the server, and once a week the server tells the developers which release, provider, size and features it uses. Nothing about you or your site, and off unless you turn them on.
+- **See exactly what's sent** with `sudo plone-stats --show`, and stop it any time with `sudo plone-stats off`.
+- **News by email:** join **box@plone.org**, a few announcements a month.
+- **Questions and ideas:** **#plone-in-a-box** on the Plone Discord.
 
 ---
 

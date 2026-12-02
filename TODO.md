@@ -279,8 +279,8 @@ server itself.
   steps for Launch Stack servers, documented. Not in the template, which would then need IAM acknowledgment.
 - [ ] **Usage statistics.** Public counts (2026-12-01): `scripts/usage-stats.py`, daily through
   `.github/workflows/usage-stats.yml`, into the `usage-stats` branch (Linode deploys, image downloads, GitHub
-  traffic; traffic needs the `USAGE_STATS_TOKEN` secret). Still to do: Launch Stack counts from S3 access logs on
-  the template bucket; opt-in weekly reports from servers (off unless ticked; a random ID, release, provider, size,
+  traffic; traffic needs the `USAGE_STATS_TOKEN` secret). Launch Stack counts from the template bucket's S3 access
+  logs (scripts/aws-usage-logs-setup.sh, RELEASING.md); still to do: opt-in weekly reports from servers (off unless ticked; a random ID, release, provider, size,
   versions, catalog add-ons and yes/no features only; `plone-stats --show`; sent to a Google Form (decided
   2026-12-01: no server of our own, and no email, which would reveal the domain), with a GitHub Action publishing
   only the totals); and box@plone.org, **announcements only** (decided 2026-12-01: discussion stays on Discord and

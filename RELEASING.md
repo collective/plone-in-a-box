@@ -110,7 +110,7 @@ the AWS access key in IAM when it's not needed; it doesn't expire by itself.
 
 1. In `CHANGES.md`, replace `(unreleased)` with today's date, and add a few plain sentences for site owners above
    the list of changes; they become the Discord notice ([below](#one-time-setup-of-the-discord-notice)). If `src/StackScript` changed, set the new version in
-   `PIAB_RELEASE` in `src/user-data.sh`, the `Release` parameter's `Default` in `src/aws/cloudformation.yaml`, the
+   `PIAB_RELEASE` in `src/user-data.sh`, `THIS_RELEASE` in `src/StackScript`, the `Release` parameter's `Default` in `src/aws/cloudformation.yaml`, the
    `release` variable's `default` in `src/aws/main.tf`, `src/hetzner/main.tf` and `src/digitalocean/main.tf`, and
    the three-line launchers in `README.md`, `docs/setup-guide.md` and `docs/try-it-buttons.md` (the `.../plone-in-a-box/<version>/src/StackScript`
    URL), so pasted launchers and the Launch Stack button download it, and run `python3 scripts/catalog.py pages` so the
@@ -181,6 +181,18 @@ In the AWS console (Plone Foundation account), region **US East (N. Virginia) us
    }
    ```
    Everything in this bucket is public, so only put CloudFormation templates in it.
+
+### One-time setup of the Launch Stack counts
+
+The daily usage counts (`.github/workflows/usage-stats.yml`) count how often the Launch Stack template is fetched,
+from the template bucket's S3 access logs. In the AWS console (Plone Foundation account), region **US East (N.
+Virginia) us-east-1**, open **CloudShell** (the `>_` icon at the top), upload
+[`scripts/aws-usage-logs-setup.sh`](scripts/aws-usage-logs-setup.sh) (**Actions → Upload file**), and run
+`bash aws-usage-logs-setup.sh`. It makes a private bucket for the logs (deleted after 60 days), turns on access
+logging for `plone-in-a-box-templates`, and makes a role that only this repository's jobs on `main` can use, to read
+the logs. Then, in tkimnguyen/plone-in-a-box: **Settings → Secrets and variables → Actions → Variables → New
+repository variable** `AWS_USAGE_LOGS_ROLE_ARN`, with the ARN it printed. Running it again changes nothing that's
+already right.
 
 ### One-time setup of the Discord notice
 

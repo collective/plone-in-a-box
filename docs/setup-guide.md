@@ -63,6 +63,9 @@ locations are in Germany and Finland. All four offer automatic server backups fo
      [Updates](#updates).
    * **Email** settings, so the site can send email (password resets, forms, update reports) through an email relay
      service; see [Sending email](#sending-email).
+   * **Usage statistics**: `yes` tells the Plone in a Box developers, once a week, which release, provider, server
+     size, versions and features the server uses, and nothing that identifies you or your site; see
+     [Usage statistics](#usage-statistics).
 4. Choose **Ubuntu 26.04 LTS** as the image (24.04 also works), a region, and a plan: a 1 GB **Nanode** is enough
    for a small site, 2 GB or more for a busier one.
 5. Set a root password, add your **SSH key**, and click **Create Linode**.
@@ -235,7 +238,7 @@ characters), a password is generated instead; see "Forgot to set the password?" 
    ```
    #!/bin/bash
    export ADMIN_PASSWORD='CHANGE-ME'
-   curl -fsSL --retry 10 --retry-all-errors -o /root/plone-in-a-box.sh https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.27/src/StackScript && bash /root/plone-in-a-box.sh
+   curl -fsSL --retry 10 --retry-all-errors -o /root/plone-in-a-box.sh https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.28/src/StackScript && bash /root/plone-in-a-box.sh
    ```
    They download the provisioning script from a fixed Plone in a Box release and run it. For more settings (a
    domain and Let's Encrypt email for HTTPS, the time zone, versions, add-ons, a theme), paste the contents of [`src/user-data.sh`](https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/main/src/user-data.sh) instead,
@@ -318,7 +321,7 @@ No command line is needed if you choose the admin password here. In the
    ```
    #!/bin/bash
    export ADMIN_PASSWORD='CHANGE-ME'
-   curl -fsSL --retry 10 --retry-all-errors -o /root/plone-in-a-box.sh https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.27/src/StackScript && bash /root/plone-in-a-box.sh
+   curl -fsSL --retry 10 --retry-all-errors -o /root/plone-in-a-box.sh https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.28/src/StackScript && bash /root/plone-in-a-box.sh
    ```
    For more settings (a domain and Let's Encrypt email for HTTPS, the time zone, versions, add-ons, a theme), paste the contents of
    [`src/user-data.sh`](https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/main/src/user-data.sh) instead, and fill in its setting lines.
@@ -913,7 +916,7 @@ A server set up with an older Plone in a Box (2.0 or later) can get automatic up
 Instance Connect**, Hetzner's **Console**, or SSH) and run:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.27/src/add-updates.sh | sudo bash
+curl -fsSL https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.28/src/add-updates.sh | sudo bash
 ```
 
 It installs `plone-update`, the weekly updates and the login message, exactly as setup does on a new server, and
@@ -921,7 +924,7 @@ then runs `sudo plone-update` once, so the site gets any patch releases it's mis
 reports at a notification URL, put it between `sudo` and `bash`:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.27/src/add-updates.sh | sudo NOTIFY_URL=https://ntfy.sh/your-long-random-topic bash
+curl -fsSL https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.28/src/add-updates.sh | sudo NOTIFY_URL=https://ntfy.sh/your-long-random-topic bash
 ```
 
 `AUTO_UPDATE=no` in the same place installs `plone-update` without the weekly updates. Running the command again,
@@ -1299,6 +1302,31 @@ can't. `sudo plone-cloudflare status` shows whether it's on, and `sudo plone-clo
 to everyone again (do that before turning Cloudflare's proxy off). The log is in `/var/log/plone-cloudflare.log`.
 A site without a domain name can't use it. A server set up before 2.25 gets the command with the
 [same command](#servers-set-up-before-212) as automatic updates.
+
+## Usage statistics
+
+Usage statistics are **off unless you turn them on**: **Usage statistics** in the Linode form, `ShareStats` on AWS,
+`export SHARE_STATS='yes'` in the lines for DigitalOcean and Hetzner, or `share_stats = true` in Terraform. Or later,
+on the server: `sudo plone-stats on`.
+
+They would really help the developers and the Plone community understand what people need: which providers,
+server sizes and Plone versions to test, which features are used, and how many sites keep running. When they're on,
+the server sends a short report once a week to the developers' Google Form, with:
+
+* a random ID, made on the server when you turn statistics on (so a server is counted once);
+* the Plone in a Box release, the provider and its region, the server's memory and CPUs, and the Ubuntu version;
+* the Plone and Volto versions;
+* the names of the catalog's ready-made images in use (such as `vlt`); your own images and backend add-ons are
+  counted, not named;
+* which features are on, by name only: domain or HTTPS on the IP address, email, offsite backups, notifications,
+  demo login, automatic updates, control panel, logs, graphs, Spamhaus key, Cloudflare.
+
+Nothing that identifies you or your site: no domain, IP or email addresses, names, passwords, settings you typed
+in, or content. Google's form doesn't show the developers where a report came from, and only the totals are
+published.
+
+`sudo plone-stats --show` prints exactly what would be sent, `sudo plone-stats` says whether it's on, and
+`sudo plone-stats off` stops it (and forgets the ID). The code is in `src/StackScript`, under "Usage statistics".
 
 ## Removing the box
 

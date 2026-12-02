@@ -1,5 +1,22 @@
-2.28 (unreleased)
+2.28 (2026-12-01)
 -----------------
+
+You can now help the people who make Plone in a Box: if you choose, your
+server tells them once a week which release, provider and features it uses,
+and nothing about you or your site. It's off unless you turn it on. Setup
+also copes better when Ubuntu's download servers are slow, and news of new
+releases can come by email: join box@plone.org.
+
+- **Usage statistics, if you want to help (off unless you turn them on):**
+  once a week, the server tells the developers which release, provider,
+  server size, versions and features it uses, and nothing that identifies
+  you or your site. `sudo plone-stats --show` shows exactly what's sent, and
+  `sudo plone-stats off` stops it.
+
+- **Setup copes with a slow or broken Ubuntu mirror:** it tries the package
+  lists up to 3 times, and carries on when only some of them download, instead
+  of stopping (seen on AWS on 2026-12-01, when security.ubuntu.com barely
+  answered).
 
 - **News by email:** box@plone.org, an announcements-only list for releases
   and changes to make, linked from the start page, the README, the setup

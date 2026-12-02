@@ -58,6 +58,11 @@
 #                          PIAB_TEST_METRICS_USER, and the token in the
 #                          Keychain as piab-metrics-token; then check numbers
 #                          went out
+#   --stats                turn on usage statistics from the launch form
+#                          (SHARE_STATS=yes), check what's sent and that the
+#                          first report went out, mark it as a test (event
+#                          "test", so the totals leave this server out), then
+#                          turn it off again
 #   --panel                turn on the control panel from the launch form
 #                          (CONTROL_PANEL=yes: port 8443), check its login,
 #                          page, buttons and limits, then turn it off again
@@ -154,7 +159,7 @@ SSH_KEY="${PIAB_TEST_SSH_KEY:-$HOME/.ssh/piab_test_ed25519}"
 
 PROVIDER="" ACTION=deploy REF="" GENERATED=0 KEEP=0 KEEP_ON_FAILURE=0 ADDONS="" ADDONS_SKIPPED=0 FRONTEND_IMAGE="" FRONTEND_FALLBACK=0 BACKEND_IMAGE="" BACKEND_FALLBACK=0 SITE_LANGUAGE="" NO_STARTER=0 REAL_CERT=0 UPDATES=0 NOTIFY_URL="" MAIL_TO="" REGISTRY_USER="" REGISTRY_TOKEN=""
 SMTP_HOST="" SMTP_PORT="" SMTP_USER="" SMTP_PASSWORD="" EMAIL_FROM="" SPAMHAUS=0 SPAMHAUS_KEY=""
-PANEL=0 LOGS=0 LOG_SERVER="" LOG_TOKEN="" METRICS=0 METRICS_ENDPOINT="" METRICS_USER="" METRICS_TOKEN=""
+PANEL=0 STATS=0 LOGS=0 LOG_SERVER="" LOG_TOKEN="" METRICS=0 METRICS_ENDPOINT="" METRICS_USER="" METRICS_TOKEN=""
 CLOUDFORMATION=0 DEMO_USER="" DEMO_PASSWORD_SET="" DEMO_ROLES="" EXPECT_DEMO_ROLES="" LINODE_SCRIPT=""
 SERVER_ID="" IP="" FAILURES=0
 
@@ -189,6 +194,7 @@ while (( $# )); do
     --logs) LOGS=1 ;;
     --metrics) METRICS=1 ;;
     --panel) PANEL=1 ;;
+    --stats) STATS=1 ;;
     --site-language) SITE_LANGUAGE=${2:?--site-language needs a value}; shift ;;
     --no-starter-content) NO_STARTER=1 ;;
     --real-cert) REAL_CERT=1 ;;
@@ -258,6 +264,8 @@ if (( LOGS )); then
 fi
 CONTROL_PANEL=no
 (( PANEL )) && CONTROL_PANEL=yes
+SHARE_STATS=no
+(( STATS )) && SHARE_STATS=yes
 if (( METRICS )); then
   METRICS_ENDPOINT=${PIAB_TEST_METRICS_ENDPOINT:-}
   METRICS_USER=${PIAB_TEST_METRICS_USER:-}
@@ -471,6 +479,7 @@ launcher() {
       ${MAIL_TO:+"$(mail_exports)"} \
       ${obs_lines:+"$obs_lines"} \
       "export CONTROL_PANEL='$CONTROL_PANEL'" \
+      "export SHARE_STATS='$SHARE_STATS'" \
       "curl -fsSL --retry 10 --retry-all-errors -o /root/plone-in-a-box.sh https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/$SHA/src/StackScript && bash /root/plone-in-a-box.sh"
     return
   fi
@@ -489,6 +498,7 @@ launcher() {
           -e "s|^export DEMO_ROLES=''$|export DEMO_ROLES='$DEMO_ROLES'|" \
           -e "s|^export NOTIFY_URL=''$|export NOTIFY_URL='${NOTIFY_URL//&/\\&}'|" \
           -e "s/^export CONTROL_PANEL='no'$/export CONTROL_PANEL='$CONTROL_PANEL'/" \
+          -e "s/^export SHARE_STATS='no'$/export SHARE_STATS='$SHARE_STATS'/" \
           -e "s/^PIAB_RELEASE='[^']*'$/PIAB_RELEASE='$SHA'/")
   if [[ -n "$STAGING" ]]; then
     text=$(awk -v line="export LETSENCRYPT_STAGING='yes'" '/^export SITE_TIMEZONE=/ { print line } 1' <<<"$text")
@@ -562,7 +572,7 @@ if [[ "$PROVIDER" == linode ]]; then
       --arg smtp_host "$SMTP_HOST" --arg smtp_port "$SMTP_PORT" --arg smtp_user "$SMTP_USER" \
       --arg smtp_password "$SMTP_PASSWORD" --arg email_from "$EMAIL_FROM" --arg report_email "$MAIL_TO" \
       --arg log_server "$LOG_SERVER" --arg log_token "$LOG_TOKEN" --arg metrics_endpoint "$METRICS_ENDPOINT" \
-      --arg metrics_user "$METRICS_USER" --arg metrics_token "$METRICS_TOKEN" --arg panel "$CONTROL_PANEL" \
+      --arg metrics_user "$METRICS_USER" --arg metrics_token "$METRICS_TOKEN" --arg panel "$CONTROL_PANEL" --arg stats "$SHARE_STATS" \
       '{region: $region, type: $type, image: ("linode/ubuntu" + $ubuntu), label: $label, tags: [$tag],
         root_pass: $root, authorized_keys: [$key], stackscript_id: $ss,
         # Only the fields that are set, so older releases (without them) work too.
@@ -572,7 +582,8 @@ if [[ "$PROVIDER" == linode ]]; then
             EMAIL_FROM: $email_from, REPORT_EMAIL: $report_email, SPAMHAUS_KEY: $spamhaus,
             LOG_SERVER: $log_server, LOG_TOKEN: $log_token, METRICS_ENDPOINT: $metrics_endpoint,
             METRICS_USER: $metrics_user, METRICS_TOKEN: $metrics_token,
-            CONTROL_PANEL: (if $panel == "yes" then "yes" else "" end)}
+            CONTROL_PANEL: (if $panel == "yes" then "yes" else "" end),
+            SHARE_STATS: (if $stats == "yes" then "yes" else "" end)}
           | with_entries(select(.value != ""))),
         booted: true}
        + (if $fw == "" then {} else {firewall_id: ($fw | tonumber)} end)')
@@ -652,14 +663,15 @@ else
         --arg smtp_host "$SMTP_HOST" --arg smtp_port "$SMTP_PORT" --arg smtp_user "$SMTP_USER" \
         --arg smtp_password "$SMTP_PASSWORD" --arg email_from "$EMAIL_FROM" --arg report_email "$MAIL_TO" \
         --arg log_server "$LOG_SERVER" --arg log_token "$LOG_TOKEN" --arg metrics_endpoint "$METRICS_ENDPOINT" \
-        --arg metrics_user "$METRICS_USER" --arg metrics_token "$METRICS_TOKEN" --arg panel "$CONTROL_PANEL" \
+        --arg metrics_user "$METRICS_USER" --arg metrics_token "$METRICS_TOKEN" --arg panel "$CONTROL_PANEL" --arg stats "$SHARE_STATS" \
       '{AdminPassword: $pw, KeyName: $key, Release: $release, InstanceType: $type, Addons: $addons,
         FrontendImage: $frontend, BackendImage: $backend, RegistryUser: $reg_user, RegistryToken: $reg_token, SiteLanguage: $lang, StarterContent: $content, DemoUser: $demo, DemoPassword: $demopw, DemoRoles: $roles, NotifyUrl: $notify,
         SmtpHost: $smtp_host, SmtpPort: $smtp_port, SmtpUser: $smtp_user, SmtpPassword: $smtp_password,
         EmailFrom: $email_from, ReportEmail: $report_email, SpamhausKey: $spamhaus,
         LogServer: $log_server, LogToken: $log_token, MetricsEndpoint: $metrics_endpoint,
         MetricsUser: $metrics_user, MetricsToken: $metrics_token,
-        ControlPanel: (if $panel == "yes" then "yes" else "" end)}
+        ControlPanel: (if $panel == "yes" then "yes" else "" end),
+        ShareStats: (if $stats == "yes" then "yes" else "" end)}
        | to_entries | map(select(.value != "") | {ParameterKey: .key, ParameterValue: .value})' \
       > "$WORK/cloudformation-parameters.json"
     say "Creating stack $NAME from src/aws/cloudformation.yaml"
@@ -1118,6 +1130,24 @@ if (( PANEL )); then
   rssh "plone-panel off" >/dev/null 2>&1
   check "plone-panel off closes port 8443" port_closed 8443
   check "plone-panel off removes the password" rssh "! test -e /etc/nginx/plone-panel.htpasswd"
+fi
+
+# --- Usage statistics -------------------------------------------------------------------
+
+if (( STATS )); then
+  stats_show=$(rssh "plone-stats --show" 2>/dev/null)
+  say "What plone-stats sends:"$'\n'"$stats_show"
+  check "setup turned on usage statistics (credentials file)" rssh "grep -q '^Usage statistics: on' /root/plone-credentials.txt"
+  check "setup sent the first usage report" rssh "test -s /var/lib/plone-in-a-box/stats-sent"
+  check "plone-stats --show lists the release, versions and features" \
+    bash -c "grep -q 'release:' <<<\"\$1\" && grep -q 'plone: *6' <<<\"\$1\" && grep -q 'features:' <<<\"\$1\"" _ "$stats_show"
+  check "the usage report has no site address" bash -c "! grep -qF -- '$IP' <<<\"\$1\"" _ "$stats_show"
+  # Mark this test server, so the totals leave it out.
+  check "plone-stats sends a report (marked as a test)" rssh "plone-stats send test"
+  check "plone-stats off stops it" rssh "plone-stats off >/dev/null && ! test -e /var/lib/plone-in-a-box/stats-id && ! systemctl is-enabled -q plone-stats.timer"
+else
+  check "usage statistics are off unless turned on" \
+    rssh "! test -e /var/lib/plone-in-a-box/stats-id && ! test -e /var/lib/plone-in-a-box/stats-sent && ! systemctl is-enabled -q plone-stats.timer 2>/dev/null && plone-stats | grep -q 'are off'"
 fi
 
 # --- Server state ---------------------------------------------------------------------
