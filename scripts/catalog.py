@@ -1417,25 +1417,27 @@ DOMAIN_SCRIPT = r"""
     });
     var company = null;
     ns.forEach(function (n) { data.help.forEach(function (h) { if (!company && n.indexOf(h[0]) >= 0) { company = h; } }); });
-    out.appendChild(company
-      ? line('', ['Your domain’s DNS is at ', el('strong', company[1]), '. Add this record there (',
-                  el('a', 'how', {href: company[2], target: '_blank', rel: 'noopener'}), '):'])
-      : line('', ['Your domain’s DNS is run by ' + (ns.length ? ns[0] : 'your domain company') +
-                  '. Add this record in that company’s DNS settings:']));
-    var holder = el('li'); holder.appendChild(table);
-    holder.appendChild(el('p', 'If there’s already an A record or a CNAME for ' + (host === '@' ? 'the domain itself' : host) +
-      ', change it instead of adding another.', {'class': 'note'}));
-    out.appendChild(holder);
+    // Once the record is there, the instructions for adding it are only in the way.
+    var ready = !cname.length && !!ip && a.length === 1 && a[0] === ip;
+    if (!ready) {
+      out.appendChild(company
+        ? line('', ['Your domain’s DNS is at ', el('strong', company[1]), '. Add this record there (',
+                    el('a', 'how', {href: company[2], target: '_blank', rel: 'noopener'}), '):'])
+        : line('', ['Your domain’s DNS is run by ' + (ns.length ? ns[0] : 'your domain company') +
+                    '. Add this record in that company’s DNS settings:']));
+      var holder = el('li'); holder.appendChild(table);
+      holder.appendChild(el('p', 'If there’s already an A record or a CNAME for ' + (host === '@' ? 'the domain itself' : host) +
+        ', change it instead of adding another.', {'class': 'note'}));
+      out.appendChild(holder);
+    }
 
-    var ready = false;
     if (cname.length) {
       out.appendChild(line('bad', [domain + ' is a CNAME, pointing at ' + cname[0] + '. Delete it, then add the A record above.']));
     } else if (!a.length) {
       out.appendChild(line('wait', ['Not yet: ' + domain + ' doesn’t point anywhere.']));
     } else if (!ip) {
       out.appendChild(line('', [domain + ' points at ' + a.join(', ') + '. Fill in your server’s address to check it.']));
-    } else if (a.length === 1 && a[0] === ip) {
-      ready = true;
+    } else if (ready) {
       if (fromSetup && ip === fromSetup.ip && domain === clean(fromSetup.domain)) {
         out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. Setup gets the HTTPS certificate by itself: nothing more to do.']));
       } else {
