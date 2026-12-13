@@ -212,6 +212,9 @@ input[type=text], input[type=password], input[type=email], input[type=url], inpu
 input[aria-invalid=true] { border-color: #c0392b; }
 details { margin: 1.2rem 0; }
 summary { cursor: pointer; color: var(--link); }
+.warning { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid #d68910;
+  border-radius: 8px; padding: .6rem .9rem; margin: .6rem 0 0; color: var(--fg); }
+.warning::before { content: "⚠️ "; }
 .problems { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid #d68910;
   border-radius: 8px; padding: .6rem 1.2rem .6rem 2.4rem; }
 .launch button { font: inherit; font-weight: 700; padding: .55rem 1.1rem; border-radius: 6px; cursor: pointer;
@@ -522,8 +525,9 @@ summary { cursor: pointer; color: var(--link); }
   });
   form.addEventListener('lines', function () { if (provider.value === 'aws') { showAwsPassword(); } });
   // Under the admin password in step 2: on AWS, it's pasted into AWS's form.
-  var awsNote = el('p', 'On AWS, this doesn’t carry over to AWS’s form: you paste it in there, and step 3 has a button to copy it.',
-                   {'class': 'note', hidden: ''});
+  var awsNote = el('p', '', {'class': 'warning', role: 'note', hidden: ''});
+  awsNote.appendChild(el('strong', 'On AWS, this password doesn’t carry over to AWS’s form.'));
+  awsNote.appendChild(document.createTextNode(' You paste it in there: step 3 has a button to copy it. Left empty here, you choose one there instead.'));
   document.getElementById('f-ADMIN_PASSWORD').parentNode.appendChild(awsNote);
   key.addEventListener('input', function () { reset(); });
   size.addEventListener('change', fillRegions);
