@@ -915,7 +915,6 @@ LAUNCH_SCRIPT = r"""
     addEventListener: function (type, fn) { radios.forEach(function (x) { x.addEventListener(type, fn); }); }
   };
   var keyPart = document.getElementById('l-key');
-  var awsPassword = '';
   var key = document.getElementById('l-token');
   var check = document.getElementById('l-check');
   var size = document.getElementById('l-size');
@@ -1038,6 +1037,8 @@ LAUNCH_SCRIPT = r"""
     document.querySelectorAll('[data-provider]').forEach(function (x) { x.hidden = x.getAttribute('data-provider') !== provider.value; });
     keyPart.hidden = !provider.value || provider.value === 'aws';
     document.getElementById('l-none').hidden = !!provider.value;
+    awsNote.hidden = provider.value !== 'aws';
+    if (provider.value === 'aws') { showAwsPassword(); }
     document.getElementById('l-name').textContent = provider.value ? P[provider.value].name : '';
   }
 
@@ -1092,20 +1093,26 @@ LAUNCH_SCRIPT = r"""
       if (param) { url += '&param_' + param + '=' + encodeURIComponent(c.settings[name]); }
     });
     window.open(url, '_blank', 'noopener');
-    // The password isn't in the link: show it, to paste into AWS's form.
-    var typed = c.adminPassword;
-    awsPassword = typed.length >= 12 ? typed : (awsPassword || secret(20));
-    var copy = el('button', 'Copy', {type: 'button', 'class': 'quiet'});
-    var pw = awsPassword;
-    copy.addEventListener('click', function () {
-      navigator.clipboard.writeText(pw).then(function () { copy.textContent = 'Copied'; }, function () { copy.textContent = 'Select it and copy'; });
-    });
-    say('', 'good', para(['AWS’s form is open in a new tab, with your settings filled in. Sign in to AWS if it asks.']));
-    say('', 'wait', para([typed.length >= 12 ? 'Paste your admin password, the one you chose, into the form’s AdminPassword field: '
-                                            : 'Your admin password, made up for you: save it in your password manager, and paste it into the form’s AdminPassword field: ',
-      el('code', pw), ' ', copy]));
-    say('', '', para(['Then click Create stack at the bottom of AWS’s form. Setup takes about 15 minutes; the site’s address is the SiteURL on the stack’s Outputs tab.']));
+    say('AWS’s form is open in a new tab. Put the admin password into its AdminPassword field.', 'good');
   });
+  // The admin password for AWS's form: copied from step 2 without showing it, or chosen in AWS's form.
+  var awsCopy = document.getElementById('l-aws-copy');
+  function showAwsPassword() {
+    var chosen = window.ploneSetupLines().adminPassword.length >= 12;
+    document.getElementById('l-aws-pw-chosen').hidden = !chosen;
+    document.getElementById('l-aws-pw-none').hidden = chosen;
+    awsCopy.textContent = 'Copy the admin password';
+  }
+  awsCopy.addEventListener('click', function () {
+    navigator.clipboard.writeText(window.ploneSetupLines().adminPassword).then(
+      function () { awsCopy.textContent = 'Copied'; },
+      function () { awsCopy.textContent = 'Couldn’t copy: type it in AWS’s form'; });
+  });
+  form.addEventListener('lines', function () { if (provider.value === 'aws') { showAwsPassword(); } });
+  // Under the admin password in step 2: on AWS, it's pasted into AWS's form.
+  var awsNote = el('p', 'On AWS, this doesn’t carry over to AWS’s form: you paste it in there, and step 3 has a button to copy it.',
+                   {'class': 'note', hidden: ''});
+  document.getElementById('f-ADMIN_PASSWORD').parentNode.appendChild(awsNote);
   key.addEventListener('input', function () { reset(); });
   size.addEventListener('change', fillRegions);
   // A theme made only for x86 changes which Hetzner sizes fit, so check the key again.
@@ -1218,14 +1225,21 @@ def launch_section():
     return f"""<h2 id="create">3. Create your server</h2>
 <div class="launch">
 <p id="l-none">First choose where your site runs, in <a href="#where">step 1</a> at the top of the page.</p>
-<div data-provider="aws" hidden><h3>Open AWS's own form</h3>
-<p>On AWS, no key is needed: this opens AWS's Launch Stack form with your settings filled in. Then the page shows
-your admin password, to paste into the form (passwords aren't put in the link, because a link stays in your
-browser's history). Sign in to AWS, click <strong>Create stack</strong>, and when it says
-<strong>CREATE_COMPLETE</strong>, open the <strong>SiteURL</strong> on its <strong>Outputs</strong> tab.</p>
-<p><button type="button" id="l-aws">Open the AWS form</button></p>
+<div data-provider="aws" hidden><h3>On AWS's own form</h3>
+<p>On AWS, no key is needed: the button below opens AWS's Launch Stack form, with your settings from step 2
+filled in, except the admin password. That isn't put in the link, because a link stays in your browser's history.</p>
+<ol>
+<li id="l-aws-pw-chosen">Copy your admin password, the one from step 2:
+<button type="button" id="l-aws-copy" class="quiet">Copy the admin password</button></li>
+<li id="l-aws-pw-none">No admin password in step 2: you'll choose one in AWS's form, at least 12 characters.</li>
+<li>Click <strong>Open the AWS form</strong>, below, and sign in to AWS if it asks.</li>
+<li>Paste or type the password into the form's <strong>AdminPassword</strong> field, and click <strong>Create stack</strong>
+at the bottom. Setup takes about 15 minutes; when the stack says <strong>CREATE_COMPLETE</strong>, your site's
+address is the <strong>SiteURL</strong> on its <strong>Outputs</strong> tab.</li>
+</ol>
 <p class="note">It opens in US East (N. Virginia); you can choose another region at the top of AWS's page first.
 The server, a <code>t3.small</code>, costs more than the other companies' smallest ones.</p>
+<p><button type="button" id="l-aws">Open the AWS form</button></p>
 </div>
 <div data-provider="digitalocean" hidden><h3>Make a key at DigitalOcean</h3><p>In DigitalOcean, open <a href="{do["tokens"]}">API → Tokens</a> and
 click <strong>Generate New Token</strong>. Choose the shortest <strong>Expiration</strong>, choose <strong>Custom
