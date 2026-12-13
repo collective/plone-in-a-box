@@ -1,6 +1,24 @@
 2.29 (unreleased)
 -----------------
 
+- **Create your site, for DigitalOcean and Hetzner:** a page that writes the
+  setup text to paste from a form (password, domain, time zone, email, a theme, a
+  demo login and the rest), at collective.github.io/plone-in-a-box/setup/,
+  linked from the start page and the setup guide. Nothing you type is sent to
+  us: the setup text is made in your browser.
+
+- **Or let the page create the server:** with a key from DigitalOcean, Linode
+  or Hetzner, the same page creates the server, with a size and place you
+  choose. It talks to your cloud company straight from your browser, the key
+  isn't kept, and the page says how to delete it afterwards. With no admin
+  password filled in, it makes one up and shows it to you.
+
+- **Your domain:** a page that shows which DNS record to add for your domain,
+  and where (Cloudflare, GoDaddy, Namecheap, Squarespace and others), then
+  checks it every 15 seconds until it points at your server. It spots a
+  CNAME in the way, or Cloudflare's proxy turned on. At
+  collective.github.io/plone-in-a-box/domain/.
+
 - **Usage statistics from older servers:** a server set up before 2.28 that
   gets `plone-stats` by running the add-updates command again now reports its
   release as "before 2.28" instead of "?".

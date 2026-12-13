@@ -36,8 +36,12 @@ locations are in Germany and Finland. All four offer automatic server backups fo
   swap. Choose 2 GB or more for a busier site.
 * **A domain name (optional).** For HTTPS, create a DNS `A` record pointing at the server's IP address *before*
   provisioning, or add HTTPS later (see [Adding a domain later](#adding-a-domain-later)).
+  [Your domain](https://collective.github.io/plone-in-a-box/domain/) shows which record to add and where, and checks it until it works.
 
 ## Option A: Linode
+
+Or let [Create your site](https://collective.github.io/plone-in-a-box/setup/#create) create the Linode for you, with a Linode key: the same settings in a
+form, and the page creates the server from your browser.
 
 1. Log in to [Cloud Manager](https://cloud.linode.com) and open the
    [Plone in a Box StackScript](https://cloud.linode.com/stackscripts/931893). (Or open **StackScripts → Community
@@ -241,7 +245,9 @@ characters), a password is generated instead; see "Forgot to set the password?" 
    curl -fsSL --retry 10 --retry-all-errors -o /root/plone-in-a-box.sh https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.28/src/StackScript && bash /root/plone-in-a-box.sh
    ```
    They download the provisioning script from a fixed Plone in a Box release and run it. For more settings (a
-   domain and Let's Encrypt email for HTTPS, the time zone, versions, add-ons, a theme), paste the contents of [`src/user-data.sh`](https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/main/src/user-data.sh) instead,
+   domain and Let's Encrypt email for HTTPS, the time zone, email, a theme), fill in the form on
+   [Create your site](https://collective.github.io/plone-in-a-box/setup/), which writes the setup text for you, or creates the
+   Droplet for you with a DigitalOcean key (nothing you type is sent to us). Or paste the contents of [`src/user-data.sh`](https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/main/src/user-data.sh) instead,
    and fill in its setting lines.
 3. Create the Droplet. If you add a Cloud Firewall, allow inbound TCP 22, 80 and 443. (The server's own firewall
    allows only those ports either way.)
@@ -323,7 +329,9 @@ No command line is needed if you choose the admin password here. In the
    export ADMIN_PASSWORD='CHANGE-ME'
    curl -fsSL --retry 10 --retry-all-errors -o /root/plone-in-a-box.sh https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/2.28/src/StackScript && bash /root/plone-in-a-box.sh
    ```
-   For more settings (a domain and Let's Encrypt email for HTTPS, the time zone, versions, add-ons, a theme), paste the contents of
+   For more settings (a domain and Let's Encrypt email for HTTPS, the time zone, email, a theme), fill in the form on
+   [Create your site](https://collective.github.io/plone-in-a-box/setup/), which writes the setup text for you, or creates the
+   server for you with a Hetzner key (nothing you type is sent to us). Or paste the contents of
    [`src/user-data.sh`](https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/main/src/user-data.sh) instead, and fill in its setting lines.
 8. **Name** is filled in for you; change it if you like (for example `plone`). Click **Create & Buy now**, then open
    the server's IPv4 address (with `http://`) to watch the setup progress page, which turns into your Plone site
@@ -1257,7 +1265,8 @@ the server tries again twice a day.
 
 ### Adding a domain later
 
-Point your domain's DNS at the server, wait until `dig +short <domain>` shows the server's IP, then:
+Point your domain's DNS at the server, wait until `dig +short <domain>` shows the server's IP (or
+[Your domain](https://collective.github.io/plone-in-a-box/domain/) says it's ready), then:
 
 ```
 sudo plone-https-ip off

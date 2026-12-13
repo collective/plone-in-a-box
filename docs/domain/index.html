@@ -1,0 +1,267 @@
+<!doctype html>
+<!-- Written by scripts/catalog.py from addons.yml; don't edit by hand. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your domain: Plone in a Box™</title>
+<meta name="description" content="What DNS record to add for your Plone in a Box site, where, and whether it works yet.">
+<style>
+:root {
+  --bg: #ffffff; --fg: #1d2329; --muted: #5a6570; --line: #d9dee3; --panel: #f4f6f8;
+  --link: #0068a8; --accent: #0083be; --code: #eef1f4;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14181c; --fg: #e6eaee; --muted: #a3adb7; --line: #2e363e; --panel: #1c2228;
+    --link: #6cc4f0; --accent: #3aa9dc; --code: #222a31;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14181c; --fg: #e6eaee; --muted: #a3adb7; --line: #2e363e; --panel: #1c2228;
+  --link: #6cc4f0; --accent: #3aa9dc; --code: #222a31;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+  font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 2rem 16px 4rem; }
+h1 { font-size: 1.9rem; line-height: 1.2; margin: 0 0 .5rem; }
+h2 { font-size: 1.25rem; margin: 2.2rem 0 .6rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+a { color: var(--link); }
+p, ol, ul { margin: .6rem 0; }
+li { margin: .3rem 0; }
+.lead { font-size: 1.1rem; color: var(--muted); }
+.buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.4rem 0; }
+.button { display: inline-block; padding: .65rem 1.1rem; border-radius: 6px; background: var(--accent);
+  color: #fff; font-weight: 600; text-decoration: none; }
+.button:hover { filter: brightness(1.1); }
+.steps { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: .6rem 1.2rem .6rem 2.4rem; }
+.callout { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--accent);
+  border-radius: 8px; padding: .7rem 1.2rem; margin: 1.4rem 0; }
+.callout-title { font-size: 1.2rem; font-weight: 700; margin: .2rem 0 .3rem; }
+code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em; }
+code { background: var(--code); padding: .1em .35em; border-radius: 4px; overflow-wrap: anywhere; }
+pre { background: var(--code); padding: .8rem 5rem .8rem 1rem; border-radius: 6px; overflow-x: auto; margin: 0; }
+pre code { background: none; padding: 0; overflow-wrap: normal; }
+.copy { position: relative; margin: .6rem 0; }
+.copy button { position: absolute; top: .4rem; right: .4rem; font: inherit; font-size: .8rem; padding: .2rem .6rem;
+  border: 1px solid var(--line); border-radius: 4px; background: var(--bg); color: var(--fg); cursor: pointer; }
+table { border-collapse: collapse; width: 100%; margin: .6rem 0; }
+th, td { text-align: left; vertical-align: top; padding: .45rem .5rem; border-bottom: 1px solid var(--line); }
+th { font-weight: 600; width: 40%; }
+.note { color: var(--muted); font-size: .95rem; }
+footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Your domain</h1>
+<p class="lead">To use your own domain name, such as <code>www.example.org</code>, for your Plone in a Box site,
+add one DNS record at the company that runs your domain's DNS. This page tells you what to add and where, and
+checks it until it works.</p>
+<form id="domain-form" autocomplete="off">
+<div class="field"><label for="d-domain">Domain name</label><input type="text" id="d-domain" spellcheck="false"
+placeholder="www.example.org"></div>
+<div class="field"><label for="d-ip">Your server's IP address</label><input type="text" id="d-ip" spellcheck="false"
+inputmode="decimal" placeholder="203.0.113.10"><p class="note">In your cloud company's list of servers. Without it,
+the page shows where the domain points now.</p></div>
+<p class="launch"><button type="submit">Check</button></p>
+</form>
+<ul id="d-result" class="status" aria-live="polite"></ul>
+<p class="note">The lookups go to Cloudflare's public DNS service (1.1.1.1); nothing is sent to us. More detail in
+the setup guide: <a href="https://github.com/tkimnguyen/plone-in-a-box/blob/main/docs/setup-guide.md#before-you-start">Before you start</a> and
+<a href="https://github.com/tkimnguyen/plone-in-a-box/blob/main/docs/setup-guide.md#adding-a-domain-later">Adding a domain later</a>.</p>
+<noscript><p>This page needs JavaScript. Without it, add an <code>A</code> record for your domain with your
+server's IP address, and check it with <code>dig +short</code> followed by the domain.</p></noscript>
+<style>
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: .4rem 1rem .8rem; margin: 1.2rem 0; min-width: 0; }
+legend { font-weight: 700; padding: 0 .3rem; }
+.field { margin: .8rem 0; }
+.field > label { display: block; font-weight: 600; margin-bottom: .2rem; }
+.field .note { margin: .2rem 0 0; }
+label.check { font-weight: 600; }
+input[type=text], input[type=password], input[type=email], input[type=url], input[type=number], select {
+  width: 100%; font: inherit; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--fg); }
+input[aria-invalid=true] { border-color: #c0392b; }
+details { margin: 1.2rem 0; }
+summary { cursor: pointer; color: var(--link); }
+.problems { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid #d68910;
+  border-radius: 8px; padding: .6rem 1.2rem .6rem 2.4rem; }
+.launch button { font: inherit; font-weight: 700; padding: .55rem 1.1rem; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--link); background: var(--link); color: var(--bg); }
+.launch button:disabled { opacity: .5; cursor: default; }
+.launch button.quiet { background: transparent; color: var(--link); }
+.status { list-style: none; padding: 0; }
+.status li { margin: .5rem 0; padding: .6rem .9rem; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel); overflow-wrap: anywhere; }
+.status li.bad { border-left: 6px solid #c0392b; }
+.status li.good { border-left: 6px solid #1e8449; }
+.status li.wait { border-left: 6px solid #d68910; }
+.record { border-collapse: collapse; width: 100%; }
+.record th, .record td { text-align: left; padding: .35rem .6rem; border: 1px solid var(--line); overflow-wrap: anywhere; }
+</style>
+<script type="application/json" id="domain-data">{"help": [["cloudflare.com", "Cloudflare", "https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/"], ["domaincontrol.com", "GoDaddy", "https://www.godaddy.com/help/add-an-a-record-19238"], ["registrar-servers.com", "Namecheap", "https://www.namecheap.com/support/knowledgebase/article.aspx/319/2237/how-can-i-set-up-an-a-address-record-for-my-domain/"], ["squarespacedns.com", "Squarespace", "https://support.squarespace.com/hc/en-us/articles/360002101888"], ["googledomains.com", "Squarespace (formerly Google Domains)", "https://support.squarespace.com/hc/en-us/articles/360002101888"], ["ui-dns.", "IONOS", "https://www.ionos.com/help/domains/dns-settings/"], ["porkbun.com", "Porkbun", "https://kb.porkbun.com/article/68-how-to-edit-dns-records"], ["gandi.net", "Gandi", "https://docs.gandi.net/en/domain_names/common_operations/dns_records.html"], ["digitalocean.com", "DigitalOcean", "https://docs.digitalocean.com/products/networking/dns/how-to/manage-records/"], ["linode.com", "Linode", "https://techdocs.akamai.com/cloud-computing/docs/manage-dns-records"], ["hetzner.", "Hetzner", "https://docs.hetzner.com/networking/dns/"], ["awsdns", "Amazon Route 53", "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-creating.html"], ["wixdns.net", "Wix", "https://support.wix.com/en/article/adding-or-updating-a-records-in-your-wix-account"]], "cloudflare": ["173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18", "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17", "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22"], "later": "https://github.com/tkimnguyen/plone-in-a-box/blob/main/docs/setup-guide.md#adding-a-domain-later", "cloudflareHelp": "https://github.com/tkimnguyen/plone-in-a-box/blob/main/docs/setup-guide.md#behind-cloudflare"}</script>
+<script>
+(function () {
+  var data = JSON.parse(document.getElementById('domain-data').textContent);
+  var form = document.getElementById('domain-form');
+  var nameEl = document.getElementById('d-domain');
+  var ipEl = document.getElementById('d-ip');
+  var out = document.getElementById('d-result');
+  var timer = null;
+  var q = new URLSearchParams(location.search);
+  if (q.get('domain')) { nameEl.value = q.get('domain'); }
+  if (q.get('ip')) { ipEl.value = q.get('ip'); }
+
+  function el(tag, text, attrs) {
+    var e = document.createElement(tag);
+    if (text) { e.textContent = text; }
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function line(kind, parts) {
+    var li = el('li');
+    li.className = kind;
+    parts.forEach(function (x) { li.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); });
+    return li;
+  }
+  function lookup(name, type) {
+    return fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(name) + '&type=' + type,
+                 {headers: {accept: 'application/dns-json'}, cache: 'no-store'}).then(function (r) { return r.json(); });
+  }
+  function bare(n) { return n.replace(/\.$/, '').toLowerCase(); }
+  function v4(ip) { var p = ip.split('.').map(Number); return (((p[0] << 24) >>> 0) + (p[1] << 16) + (p[2] << 8) + p[3]) >>> 0; }
+  function cloudflare(ip) {
+    if (!/^\d+\.\d+\.\d+\.\d+$/.test(ip)) { return false; }
+    return data.cloudflare.some(function (c) {
+      var parts = c.split('/');
+      var mask = (~0 << (32 - +parts[1])) >>> 0;
+      return ((v4(ip) & mask) >>> 0) === ((v4(parts[0]) & mask) >>> 0);
+    });
+  }
+  function clean(text) {
+    text = text.trim().replace(/^[a-z]+:\/\//i, '').split(/[\/?#:]/)[0];
+    try { return new URL('http://' + text).hostname.replace(/\.$/, ''); } catch (e) { return ''; }
+  }
+  function NotFound(message) { this.message = message; }
+
+  // The DNS zone the domain is in: where its records are kept. A CNAME's answer comes from the zone it points
+  // into, so for a CNAME, ask about the name above it.
+  function findZone(name) {
+    return lookup(name, 'SOA').then(function (soa) {
+      var answer = soa.Answer || [];
+      if (answer.some(function (r) { return r.type === 6 && bare(r.name) === name; })) { return name; }
+      if (answer.some(function (r) { return r.type === 5 && bare(r.name) === name; })) {
+        return name.indexOf('.') > 0 ? findZone(name.slice(name.indexOf('.') + 1)) : '';
+      }
+      var rec = (soa.Authority || []).filter(function (r) { return r.type === 6; })[0];
+      var zone = rec ? bare(rec.name) : '';
+      // A domain nobody has registered gets its answer from the registry: org, or co.uk and the like.
+      var labels = zone.split('.');
+      if (labels.length === 1 || (labels.length === 2 && labels[1].length === 2 &&
+          /^(co|com|org|net|ac|gov|edu|or|ne|go|gv|ltd|plc|nom|gob)$/.test(labels[0]))) { return ''; }
+      return zone;
+    });
+  }
+
+  function run(again) {
+    clearTimeout(timer);
+    var domain = clean(nameEl.value);
+    var ip = ipEl.value.trim();
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) {
+      out.textContent = '';
+      out.appendChild(line('bad', ['That doesn’t look like a domain name. Type one such as www.example.org.']));
+      return;
+    }
+    if (ip && !/^\d+\.\d+\.\d+\.\d+$/.test(ip)) {
+      out.textContent = '';
+      out.appendChild(line('bad', ['The server address should look like 203.0.113.10: four numbers with dots.']));
+      return;
+    }
+    if (!again) { out.textContent = ''; out.appendChild(line('wait', ['Looking up ' + domain + '…'])); }
+    findZone(domain).then(function (zone) {
+      if (!zone) { throw new NotFound(domain + ' doesn\u2019t seem to be registered yet. Check the spelling, or register it first.'); }
+      return Promise.all([lookup(zone, 'NS'), lookup(domain, 'A'), lookup(domain, 'CNAME')]).then(function (r) {
+        show(domain, ip, zone, (r[0].Answer || []).filter(function (x) { return x.type === 2; }).map(function (x) { return bare(x.data); }),
+             (r[1].Answer || []).filter(function (x) { return x.type === 1; }).map(function (x) { return x.data; }),
+             (r[2].Answer || []).filter(function (x) { return x.type === 5; }).map(function (x) { return bare(x.data); }));
+      });
+    }).catch(function (e) {
+      out.textContent = '';
+      out.appendChild(line('bad', [e instanceof NotFound ? e.message : 'The lookup didn’t work. Check your internet connection, then try again.']));
+    });
+  }
+
+  function show(domain, ip, zone, ns, a, cname) {
+    out.textContent = '';
+    var host = domain === zone ? '@' : domain.slice(0, -(zone.length + 1));
+    var table = el('table'); table.className = 'record';
+    [['Type', 'A'], ['Name (or Host)', host], ['Value (or Points to)', ip || 'your server’s IP address'],
+     ['TTL', 'the lowest offered, or Auto']].forEach(function (row) {
+      var tr = el('tr'); tr.appendChild(el('th', row[0])); tr.appendChild(el('td', row[1])); table.appendChild(tr);
+    });
+    var company = null;
+    ns.forEach(function (n) { data.help.forEach(function (h) { if (!company && n.indexOf(h[0]) >= 0) { company = h; } }); });
+    out.appendChild(company
+      ? line('', ['Your domain’s DNS is at ', el('strong', company[1]), '. Add this record there (',
+                  el('a', 'how', {href: company[2], target: '_blank', rel: 'noopener'}), '):'])
+      : line('', ['Your domain’s DNS is run by ' + (ns.length ? ns[0] : 'your domain company') +
+                  '. Add this record in that company’s DNS settings:']));
+    var holder = el('li'); holder.appendChild(table);
+    holder.appendChild(el('p', 'If there’s already an A record or a CNAME for ' + (host === '@' ? 'the domain itself' : host) +
+      ', change it instead of adding another.', {'class': 'note'}));
+    out.appendChild(holder);
+
+    var ready = false;
+    if (cname.length) {
+      out.appendChild(line('bad', [domain + ' is a CNAME, pointing at ' + cname[0] + '. Delete it, then add the A record above.']));
+    } else if (!a.length) {
+      out.appendChild(line('wait', ['Not yet: ' + domain + ' doesn’t point anywhere.']));
+    } else if (!ip) {
+      out.appendChild(line('', [domain + ' points at ' + a.join(', ') + '. Fill in your server’s address to check it.']));
+    } else if (a.length === 1 && a[0] === ip) {
+      ready = true;
+      out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. If you set the server up with this domain, setup gets the HTTPS certificate by itself. For a server that’s already running, see ',
+        el('a', 'Adding a domain later', {href: data.later}), '.']));
+    } else if (a.indexOf(ip) >= 0) {
+      out.appendChild(line('bad', [domain + ' points at your server, and also at ' + a.filter(function (x) { return x !== ip; }).join(', ') + '. Delete the other A records.']));
+    } else if (a.some(cloudflare)) {
+      out.appendChild(line('bad', [domain + ' points at Cloudflare’s proxy (the orange cloud). Point it at ' + ip + ' and set it to ',
+        el('strong', 'DNS only'), ' (the grey cloud) for now. Once the site works, see ',
+        el('a', 'Behind Cloudflare', {href: data.cloudflareHelp}), ' to turn the proxy back on.']));
+    } else {
+      out.appendChild(line('wait', ['Not yet: ' + domain + ' points at ' + a.join(', ') + ', not at ' + ip + '.']));
+    }
+    if (ip && !ready) {
+      out.appendChild(line('', ['Checking again every 15 seconds. Changes usually show within a few minutes, sometimes an hour.']));
+      timer = setTimeout(function () { run(true); }, 15000);
+    }
+  }
+
+  form.addEventListener('submit', function (e) { e.preventDefault(); run(false); });
+  if (nameEl.value) { run(false); }
+})();
+</script>
+<footer>Set up by <a href="https://collective.github.io/plone-in-a-box/">Plone in a Box</a>, which installs Plone 6 on a cloud server of your own.
+Questions? Ask in <a href="https://discord.com/channels/786421998426521600/903993234248835082" style="white-space: nowrap"><strong>#plone-in-a-box</strong></a> on <a href="https://discord.gg/jRrsnYkNvS">the Plone Discord</a>.
+Plone and the Plone logo are trademarks of the Plone Foundation.</footer>
+</main>
+<script>
+document.querySelectorAll('.copy').forEach(function (box) {
+  var button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Copy';
+  button.addEventListener('click', function () {
+    var text = box.querySelector('code').textContent;
+    var done = function () { button.textContent = 'Copied'; setTimeout(function () { button.textContent = 'Copy'; }, 1500); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done, function () {}); }
+  });
+  box.appendChild(button);
+});
+</script>
+</body>
+</html>
