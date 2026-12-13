@@ -356,7 +356,7 @@ summary { cursor: pointer; color: var(--link); }
           var m = j.message || (j.error && j.error.message) ||
             (j.errors && j.errors.map(function (e) { return (e.field ? e.field + ': ' : '') + e.reason; }).join('; ')) ||
             ('error ' + r.status);
-          if (r.status === 401) { throw new Error('The key wasn’t accepted (' + m + '). Check that you copied all of it, and that it hasn’t expired.'); }
+          if (r.status === 401) { throw new Error('The key wasn’t accepted (' + m + '). Check that it’s from ' + p.name + ', the company chosen in step 1, that you copied all of it, and that it hasn’t expired.'); }
           if (r.status === 403) { throw new Error('The key isn’t allowed to do this (' + m + '). See which permissions it needs, above.'); }
           throw new Error(p.name + ' said: ' + m);
         });
@@ -428,25 +428,24 @@ summary { cursor: pointer; color: var(--link); }
     document.getElementById('l-name').textContent = provider.value ? P[provider.value].name : '';
   }
 
-  // Which company a key is from, by its form: DigitalOcean's start with dop_v1_, Linode's are 64 lowercase hex
-  // digits, Hetzner's 64 letters and digits.
-  function keyFrom(k) {
-    if (/^dop_v1_/.test(k)) { return 'digitalocean'; }
-    if (/^[0-9a-f]{64}$/.test(k)) { return provider.value === 'hetzner' ? 'hetzner' : 'linode'; }
-    if (/^[A-Za-z0-9]{64}$/.test(k)) { return 'hetzner'; }
+  // Only DigitalOcean's keys can be told apart for sure (they start with dop_v1_); Linode's and Hetzner's look
+  // alike, so for those a rejected key gets a reminder of step 1 instead.
+  function wrongCompany(k) {
+    var isDO = /^dop_v1_/.test(k);
+    if (isDO && provider.value !== 'digitalocean') {
+      return 'This is a DigitalOcean key, but ' + P[provider.value].name + ' is chosen in step 1. Choose DigitalOcean there, or paste your ' + P[provider.value].name + ' key.';
+    }
+    if (!isDO && provider.value === 'digitalocean') {
+      return 'This isn’t a DigitalOcean key: those start with dop_v1_. If it’s from Linode or Hetzner, choose that in step 1.';
+    }
     return '';
   }
 
   check.addEventListener('click', function () {
     if (busy) { return; }
     if (!key.value.trim()) { key.focus(); return; }
-    var from = keyFrom(key.value.trim());
-    if (from && from !== provider.value) {
-      status.textContent = '';
-      say('This looks like a ' + P[from].name + ' key, but ' + P[provider.value].name + ' is chosen in step 1. Choose ' +
-          P[from].name + ' there, or paste your ' + P[provider.value].name + ' key.', 'bad');
-      return;
-    }
+    var wrong = wrongCompany(key.value.trim());
+    if (wrong) { status.textContent = ''; say(wrong, 'bad'); return; }
     busy = true; check.disabled = true; status.textContent = '';
     var waiting = say('Checking the key with ' + P[provider.value].name + '…', 'wait');
     loadSizes().then(function (list) {
