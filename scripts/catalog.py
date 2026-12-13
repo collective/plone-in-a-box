@@ -857,6 +857,13 @@ summary { cursor: pointer; color: var(--link); }
   border: 1px solid var(--link); background: var(--link); color: var(--bg); }
 .launch button:disabled { opacity: .5; cursor: default; }
 .launch button.quiet { background: transparent; color: var(--link); }
+.launch h3 { margin: 1.4rem 0 .4rem; }
+.providers { display: flex; flex-wrap: wrap; gap: .6rem; }
+.providers legend { font-size: 1.15rem; margin-bottom: .4rem; }
+.providers label { flex: 1 1 9rem; display: flex; align-items: center; gap: .5rem; padding: .8rem 1rem;
+  border: 2px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 700; }
+.providers label:has(input:checked) { border-color: var(--link); background: var(--panel); }
+.providers input { width: 1.2rem; height: 1.2rem; margin: 0; }
 .status { list-style: none; padding: 0; }
 .status li { margin: .5rem 0; padding: .6rem .9rem; border-radius: 8px; border: 1px solid var(--line);
   background: var(--panel); overflow-wrap: anywhere; }
@@ -900,7 +907,14 @@ LAUNCH_SCRIPT = r"""
 (function () {
   var P = JSON.parse(document.getElementById('launch-data').textContent);
   var form = document.getElementById('setup');
-  var provider = document.getElementById('l-provider');
+  // The chosen cloud company ('' until one is chosen), like the select it replaces.
+  var radios = Array.prototype.slice.call(document.querySelectorAll('input[name="l-provider"]'));
+  var provider = {
+    get value() { var c = radios.filter(function (x) { return x.checked; })[0]; return c ? c.value : ''; },
+    set value(v) { radios.forEach(function (x) { x.checked = x.value === v; }); },
+    addEventListener: function (type, fn) { radios.forEach(function (x) { x.addEventListener(type, fn); }); }
+  };
+  var keyPart = document.getElementById('l-key');
   var key = document.getElementById('l-token');
   var check = document.getElementById('l-check');
   var size = document.getElementById('l-size');
@@ -1021,11 +1035,29 @@ LAUNCH_SCRIPT = r"""
     choices.hidden = true;
     create.disabled = true;
     document.querySelectorAll('[data-provider]').forEach(function (x) { x.hidden = x.getAttribute('data-provider') !== provider.value; });
+    keyPart.hidden = !provider.value;
+    document.getElementById('l-name').textContent = provider.value ? P[provider.value].name : '';
+  }
+
+  // Which company a key is from, by its form: DigitalOcean's start with dop_v1_, Linode's are 64 lowercase hex
+  // digits, Hetzner's 64 letters and digits.
+  function keyFrom(k) {
+    if (/^dop_v1_/.test(k)) { return 'digitalocean'; }
+    if (/^[0-9a-f]{64}$/.test(k)) { return provider.value === 'hetzner' ? 'hetzner' : 'linode'; }
+    if (/^[A-Za-z0-9]{64}$/.test(k)) { return 'hetzner'; }
+    return '';
   }
 
   check.addEventListener('click', function () {
     if (busy) { return; }
     if (!key.value.trim()) { key.focus(); return; }
+    var from = keyFrom(key.value.trim());
+    if (from && from !== provider.value) {
+      status.textContent = '';
+      say('This looks like a ' + P[from].name + ' key, but ' + P[provider.value].name + ' is chosen in step 1. Choose ' +
+          P[from].name + ' there, or paste your ' + P[provider.value].name + ' key.', 'bad');
+      return;
+    }
     busy = true; check.disabled = true; status.textContent = '';
     var waiting = say('Checking the key with ' + P[provider.value].name + '…', 'wait');
     loadSizes().then(function (list) {
@@ -1162,27 +1194,31 @@ def launch_section():
 your cloud company straight from your browser: the key isn't saved, and isn't sent to us or anyone else. Delete it
 once the server is up.</p>
 <div class="launch">
-<div class="field"><label for="l-provider">Your cloud company</label><select id="l-provider">
-<option value="digitalocean">DigitalOcean</option>
-<option value="linode">Linode (Akamai)</option>
-<option value="hetzner">Hetzner</option>
-</select></div>
-<div data-provider="digitalocean"><p>Make a key: in DigitalOcean, open <a href="{do["tokens"]}">API → Tokens</a> and
+<fieldset class="providers"><legend>1. Choose your cloud company</legend>
+<label><input type="radio" name="l-provider" value="digitalocean" autocomplete="off"> DigitalOcean</label>
+<label><input type="radio" name="l-provider" value="linode" autocomplete="off"> Linode (Akamai)</label>
+<label><input type="radio" name="l-provider" value="hetzner" autocomplete="off"> Hetzner</label>
+</fieldset>
+<div data-provider="digitalocean" hidden><h3>2. Make a key at DigitalOcean</h3><p>In DigitalOcean, open <a href="{do["tokens"]}">API → Tokens</a> and
 click <strong>Generate New Token</strong>. Choose the shortest <strong>Expiration</strong>, choose <strong>Custom
 Scopes</strong>, and tick <strong>droplet</strong> (create and read), <strong>regions</strong> (read) and
 <strong>sizes</strong> (read); DigitalOcean adds any others they need. Then copy the key.</p></div>
-<div data-provider="linode" hidden><p>Make a key: in Cloud Manager, open <a href="{li["tokens"]}">your profile → API
+<div data-provider="linode" hidden><h3>2. Make a key at Linode</h3><p>In Cloud Manager, open <a href="{li["tokens"]}">your profile → API
 Tokens</a> and click <strong>Create a Personal Access Token</strong>. Choose the shortest <strong>Expiry</strong>,
 set <strong>Linodes</strong> to <strong>Read/Write</strong> and everything else to <strong>No Access</strong>. Then
 copy the key.</p></div>
-<div data-provider="hetzner" hidden><p>Make a key: in the <a href="{hz["tokens"]}">Hetzner Console</a>, create a
+<div data-provider="hetzner" hidden><h3>2. Make a key at Hetzner</h3><p>In the <a href="{hz["tokens"]}">Hetzner Console</a>, create a
 <strong>new project</strong> just for this server, open it, then <strong>Security → API tokens → Generate API
 token</strong>, with <strong>Read &amp; Write</strong>. A Hetzner key can't be limited further, which is why it gets
 its own project. Then copy the key.</p></div>
-<div class="field"><label for="l-token">Your key</label><input type="password" id="l-token" spellcheck="false"
-autocomplete="off"></div>
+<div id="l-key" hidden>
+<h3>3. Paste the key</h3>
+<div class="field"><label for="l-token">Your <span id="l-name"></span> key</label><input type="password" id="l-token"
+spellcheck="false" autocomplete="off"></div>
 <p><button type="button" id="l-check" class="quiet">Check the key</button></p>
+</div>
 <div id="l-choices" hidden>
+<h3>4. Choose a size and a place</h3>
 <div class="field"><label for="l-size">Server size</label><select id="l-size"></select>
 <p class="note">1 GB is enough for a small site; 2 GB or more for a busier one, or with a theme.</p></div>
 <div class="field"><label for="l-region">Where</label><select id="l-region"></select>
