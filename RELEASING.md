@@ -330,3 +330,36 @@ so people who aren't on Discord hear about it too. Use the summary for site owne
 the release on collective (https://github.com/collective/plone-in-a-box/releases/tag/<version>, the project's
 public home, which the thread is named after) and the slides (https://collective.github.io/plone-in-a-box/slides/), and thank anyone who
 contributed, with their forum handle.
+
+To post it from the command line, with a forum key in the Keychain (see below), write the post in Markdown to a file and run
+
+    curl -fsS -H "User-Api-Key: $(security find-generic-password -s piab-discourse-key -w)" \
+      --form-string topic_id=23310 -F raw=@post.md https://community.plone.org/posts.json
+
+The post goes out under the key's owner's name, so read it over first. Pasting into the forum's editor works too; on a
+phone, the editor may escape pasted Markdown (`\*\*`), so paste plain text there or switch the editor to Markdown first.
+
+### One-time setup of the forum key
+
+The forum (Discourse) lets a member give an application a key that can post as them, revocable from their forum
+preferences under **Security**, **Apps**. On the Mac that will post:
+
+1. Make a key pair, a nonce and a request link:
+
+       openssl genrsa -out priv.pem 2048 && openssl rsa -in priv.pem -pubout -out pub.pem
+       openssl rand -hex 16 > nonce
+       python3 -c 'import urllib.parse; print("https://community.plone.org/user-api-key/new?" + urllib.parse.urlencode({
+         "application_name": "Plone in a Box release posts", "client_id": "piab-release-posts", "scopes": "write",
+         "public_key": open("pub.pem").read(), "nonce": open("nonce").read().strip()}))'
+
+2. Open the link while logged in to the forum, click **Authorize**, and copy the block of text it shows (the key,
+   encrypted for this Mac).
+3. Decrypt it and save the key in the Keychain without showing it, then clear the clipboard and delete the private key:
+
+       pbpaste | tr -d ' \n\r' | base64 -D | openssl pkeyutl -decrypt -inkey priv.pem -pkeyopt rsa_padding_mode:pkcs1 \
+         | python3 -c 'import json, subprocess, sys; d = json.load(sys.stdin); assert d["nonce"] == open("nonce").read().strip()
+       subprocess.run(["security", "add-generic-password", "-U", "-a", "community.plone.org", "-s", "piab-discourse-key", "-w", d["key"]], check=True)'
+       pbcopy </dev/null; rm priv.pem
+
+4. Check it: `curl -s -H "User-Api-Key: $(security find-generic-password -s piab-discourse-key -w)" https://community.plone.org/session/current.json`
+   names the key's owner.

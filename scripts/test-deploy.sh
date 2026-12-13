@@ -854,8 +854,12 @@ behaviors_enabled() {
 site_is_plone() { ! page | grep -q 'Plone in a Box</title>' && curl -sf -m 10 "$SITE/++api++/" | jq -e '."@id"' >/dev/null; }
 port_closed() {
   local timeout=(-w 5)
-  # macOS nc needs -G for the connection timeout.
-  if nc -h 2>&1 | grep -qE '^[[:space:]]+-G'; then timeout+=(-G 5); fi
+  # macOS nc needs -G for the connection timeout. "nc -h" exits with 1, so under
+  # pipefail "nc -h | grep" always failed, -G was never used, and a check of a port
+  # whose packets are dropped waited for macOS's 75-second connect timeout.
+  local help
+  help=$(nc -h 2>&1 || true)
+  if grep -qE '^[[:space:]]+-G' <<<"$help"; then timeout+=(-G 5); fi
   if nc -z "${timeout[@]}" "$IP" "$1" 2>/dev/null; then return 1; fi
 }
 count_in_log() { rssh "grep -c '^\[plone-in-a-box\] $1' /var/log/plone-in-a-box.log || true"; }

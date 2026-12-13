@@ -2,9 +2,12 @@
 """The add-on catalog (addons.yml): checks it, and makes what's built from it.
 
   python3 scripts/catalog.py check    check the entries, and that the start page
-                                      (docs/index.html) and docs/try/ are up to
-                                      date (CI runs this)
-  python3 scripts/catalog.py pages    write the start page and the Try It pages
+                                      (docs/index.html), the Create your site page
+                                      (docs/setup/), the domain page
+                                      (docs/domain/) and docs/try/ are up to date
+                                      (CI runs this)
+  python3 scripts/catalog.py pages    write the start page, the Create your site and
+                                      domain pages, and the Try It pages
   python3 scripts/catalog.py matrix   print the frontend image builds, as a
                                       GitHub Actions matrix (JSON)
   python3 scripts/catalog.py images   check that the ready-made images can be
@@ -646,6 +649,10 @@ set a root password, and click <strong>Create Linode</strong>.</li>
 Startup scripts</strong> (DigitalOcean) or <strong>Cloud config</strong> (Hetzner). Replace <code>CHANGE-ME</code>
 with your admin password (at least 12 characters), keeping the quotes:</p>
 {copyable(launcher)}
+<p>Want a domain name, email or a theme from the start? <a href="setup/">Create your site</a> from a form, and it writes the setup
+text for you. With a key from your cloud company, it can also <a href="setup/#create">create the server for you</a>, on
+DigitalOcean, Linode or Hetzner.</p>
+<p>Using your own domain name? <a href="domain/">See which DNS record to add</a>, and check it.</p>
 <p class="note">Then open the server's IP address in a browser. More detail:
 <a href="{GUIDE}#option-c-digitalocean">DigitalOcean</a>,
 <a href="{GUIDE}#option-d-hetzner">Hetzner</a>.</p>
@@ -684,10 +691,807 @@ choose.</td></tr>
                 "Your own Plone 6 website on a cloud server, without needing a command line.", body, footer)
 
 
+# --- The Create your site page ------------------------------------------------------------
+# A form that writes the setup text to paste into a DigitalOcean or Hetzner server, in the browser only.
+# (variable, label, kind, help). Kinds: text, secret, email, url, number, yesno, timezone. The defaults come from
+# src/user-data.sh, and the page leaves out what matches them, since the server uses the same defaults.
+SETUP_GROUPS = [
+    ("Your site", [
+        ("ADMIN_PASSWORD", "Admin password", "secret",
+         "For the <code>admin</code> login, at least 12 characters. Left empty, one is made up for you."),
+        ("DOMAIN", "Domain name", "text",
+         "Optional, such as <code>www.example.org</code>. Point it at the server first, to get HTTPS "
+         '(<a href="../domain/">see how</a>). You can add it later too.'),
+        ("LETSENCRYPT_EMAIL", "Email for the HTTPS certificate", "email",
+         "Needed with a domain name: Let's Encrypt writes here if the certificate has a problem."),
+        ("SITE_TIMEZONE", "Time zone", "timezone", ""),
+        ("SITE_LANGUAGE", "Language", "text", "A language code, such as <code>en</code>, <code>de</code>, "
+         "<code>fr</code>, <code>es</code> or <code>pt-br</code>."),
+        ("STARTER_CONTENT", "Start with Plone's welcome page", "yesno", "Untick for an empty site."),
+    ]),
+    ("Letting others try it", [
+        ("DEMO_USER", "Demo login", "text", "Optional: a username such as <code>demo</code>, for people you let "
+         "try the site."),
+        ("DEMO_PASSWORD", "Demo login password", "secret",
+         "At least 12 characters. Left empty, one is made up for you."),
+        ("DEMO_ROLES", "Demo login roles", "text", "Separated by commas, such as <code>Editor</code>. Left empty: "
+         "the roles the theme suggests, or Site Administrator."),
+    ]),
+    ("Updates and notifications", [
+        ("AUTO_UPDATE", "Install updates automatically", "yesno",
+         "Every week, after a backup, and undone if the site doesn't come back."),
+        ("NOTIFY_URL", "Notification URL", "url", "Optional: update reports go here, such as an "
+         "<code>https://ntfy.sh/</code> topic for the ntfy phone app, or a Slack, Discord, Google Chat, Mattermost "
+         "or Teams webhook."),
+    ]),
+    ("Email", [
+        ("SMTP_HOST", "SMTP server", "text", "Optional: your email relay service, for password resets, forms and "
+         f'update reports (see <a href="{GUIDE}#sending-email">Sending email</a>).'),
+        ("SMTP_PORT", "SMTP port", "number", ""),
+        ("SMTP_USER", "SMTP username", "text", ""),
+        ("SMTP_PASSWORD", "SMTP password", "secret", ""),
+        ("EMAIL_FROM", "Send from", "email", "At a domain the service has verified."),
+        ("REPORT_EMAIL", "Send reports to", "email", "Left empty: the Send from address."),
+    ]),
+    ("Extras", [
+        ("CONTROL_PANEL", "Control panel (preview)", "yesno",
+         "How your site is doing, on your phone, with a few buttons."),
+        ("SHARE_STATS", "Usage statistics", "yesno",
+         "Once a week, tells the Plone in a Box developers which release, provider, size and features the server "
+         f'uses, and nothing about you or your site (<a href="{GUIDE}#usage-statistics">what\'s sent</a>).'),
+    ]),
+]
+SETUP_MORE = [
+    ("PLONE_VERSION", "Plone version", "text", ""),
+    ("VOLTO_VERSION", "Volto version", "text", ""),
+    ("ADDONS", "Backend add-ons", "text", "Python package names, separated by spaces."),
+    ("FRONTEND_IMAGE", "Frontend image", "text", "Replaces the theme chosen above."),
+    ("BACKEND_IMAGE", "Backend image", "text", "Such as a Plone distribution's."),
+    ("REGISTRY_USER", "Registry username", "text", "For private images."),
+    ("REGISTRY_TOKEN", "Registry token", "secret", "Read-only."),
+    ("SPAMHAUS_KEY", "Spamhaus key", "secret", ""),
+    ("LOG_SERVER", "Log server", "text", "<code>HOST:PORT</code>, over TLS."),
+    ("LOG_TOKEN", "Log token", "secret", ""),
+    ("LOG_REQUESTS", "Send one log line per web request", "yesno", ""),
+    ("METRICS_ENDPOINT", "OpenTelemetry endpoint", "url", f'See <a href="{GUIDE}#graphs">Graphs</a>.'),
+    ("METRICS_USER", "OpenTelemetry user or instance ID", "text", ""),
+    ("METRICS_TOKEN", "OpenTelemetry token", "secret", ""),
+]
+
+SETUP_SCRIPT = r"""
+(function () {
+  var form = document.getElementById('setup');
+  var out = document.getElementById('lines');
+  var notes = document.getElementById('problems');
+  var data = JSON.parse(document.getElementById('setup-data').textContent);
+  var tz = document.getElementById('f-SITE_TIMEZONE');
+  var here = 'UTC';
+  try { here = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
+  var zones = [];
+  try { zones = Intl.supportedValuesOf('timeZone').slice(); } catch (e) {}
+  if (zones.indexOf('UTC') < 0) { zones.unshift('UTC'); }
+  if (zones.indexOf(here) < 0) { zones.push(here); }
+  zones.forEach(function (z) { var o = document.createElement('option'); o.value = o.textContent = z; tz.appendChild(o); });
+  tz.value = here;
+
+  function value(name) {
+    var el = document.getElementById('f-' + name);
+    if (!el) { return ''; }
+    if (el.type === 'checkbox') { return el.checked ? 'yes' : 'no'; }
+    return el.value.trim();
+  }
+  // The lines, the settings that differ from the defaults, and what's wrong. overrides replaces form values
+  // (the one-click launch uses it for an admin password made up in the browser).
+  function compute(overrides) {
+    overrides = overrides || {};
+    var problems = [];
+    var blocking = false;
+    var chosen = {};
+    var settings = {};
+    var theme = data.themes[document.getElementById('f-theme').value];
+    if (theme) { theme.settings.forEach(function (s) { chosen[s[0]] = s[1]; }); }
+    var lines = ['#!/bin/bash'];
+    data.order.forEach(function (name) {
+      var el = document.getElementById('f-' + name);
+      if (el) { el.removeAttribute('aria-invalid'); }
+      var v = overrides[name] !== undefined ? overrides[name] : value(name);
+      if (chosen[name] !== undefined) {
+        if (v === '' || v === data.defaults[name]) { v = chosen[name]; }
+        else if (v !== chosen[name]) { problems.push(data.labels[name] + ' replaces ' + theme.name + '\u2019s.'); }
+      }
+      if (/['\\]/.test(v)) {
+        problems.push(data.labels[name] + ' can\u2019t contain a single quote or a backslash.');
+        if (el) { el.setAttribute('aria-invalid', 'true'); }
+        blocking = true;
+        return;
+      }
+      if (v === data.defaults[name]) { return; }
+      settings[name] = v;
+      lines.push('export ' + name + "='" + v + "'");
+    });
+    var pw = overrides.ADMIN_PASSWORD !== undefined ? overrides.ADMIN_PASSWORD : value('ADMIN_PASSWORD');
+    if (pw === '') { problems.push('No admin password yet: without one, a password is made up and saved on the server.'); }
+    else if (pw.length < 12) { problems.push('The admin password is shorter than 12 characters, so one would be made up instead.'); }
+    var demo = value('DEMO_PASSWORD');
+    if (demo !== '' && demo.length < 12) { problems.push('The demo login password is shorter than 12 characters, so one would be made up instead.'); }
+    if (demo !== '' && value('DEMO_USER') === '') { problems.push('There\u2019s a demo login password, but no demo login.'); }
+    if (value('DOMAIN') !== '' && value('LETSENCRYPT_EMAIL') === '') { problems.push('With a domain name, fill in the email for the HTTPS certificate too.'); }
+    if (value('SMTP_HOST') !== '' && value('EMAIL_FROM') === '') { problems.push('With an SMTP server, fill in Send from too.'); }
+    if (theme && theme.x86_only) { problems.push('On Hetzner, choose an x86 server type (Intel or AMD), not Arm: ' + theme.name + '\u2019s images are made for x86.'); }
+    lines.push(data.launcher);
+    return {text: lines.join('\n'), settings: settings, problems: problems, blocking: blocking,
+            x86Only: !!(theme && theme.x86_only), domain: settings.DOMAIN || '', adminPassword: pw};
+  }
+  function update() {
+    var c = compute();
+    out.textContent = c.text;
+    notes.textContent = '';
+    c.problems.forEach(function (p) { var li = document.createElement('li'); li.textContent = p; notes.appendChild(li); });
+    notes.hidden = c.problems.length === 0;
+    form.dispatchEvent(new CustomEvent('lines'));
+  }
+  window.ploneSetupLines = compute;
+  form.addEventListener('input', update);
+  form.addEventListener('change', update);
+  form.addEventListener('submit', function (e) { e.preventDefault(); });
+  update();
+})();
+"""
+
+SETUP_STYLE = """
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: .4rem 1rem .8rem; margin: 1.2rem 0; min-width: 0; }
+legend { font-weight: 700; padding: 0 .3rem; }
+.field { margin: .8rem 0; }
+.field > label { display: block; font-weight: 600; margin-bottom: .2rem; }
+.field .note { margin: .2rem 0 0; }
+label.check { font-weight: 600; }
+input[type=text], input[type=password], input[type=email], input[type=url], input[type=number], select {
+  width: 100%; font: inherit; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 6px;
+  background: var(--bg); color: var(--fg); }
+input[aria-invalid=true] { border-color: #c0392b; }
+details { margin: 1.2rem 0; }
+summary { cursor: pointer; color: var(--link); }
+.problems { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid #d68910;
+  border-radius: 8px; padding: .6rem 1.2rem .6rem 2.4rem; }
+.launch button { font: inherit; font-weight: 700; padding: .55rem 1.1rem; border-radius: 6px; cursor: pointer;
+  border: 1px solid var(--link); background: var(--link); color: var(--bg); }
+.launch button:disabled { opacity: .5; cursor: default; }
+.launch button.quiet { background: transparent; color: var(--link); }
+.status { list-style: none; padding: 0; }
+.status li { margin: .5rem 0; padding: .6rem .9rem; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--panel); overflow-wrap: anywhere; }
+.status li.bad { border-left: 6px solid #c0392b; }
+.status li.good { border-left: 6px solid #1e8449; }
+.status li.wait { border-left: 6px solid #d68910; }
+.record { border-collapse: collapse; width: 100%; }
+.record th, .record td { text-align: left; padding: .35rem .6rem; border: 1px solid var(--line); overflow-wrap: anywhere; }
+"""
+
+# --- One-click: create the server from the Create your site page ---------------------------------------
+# With a key (API token) people make at their cloud company, the page creates the server by calling the company's
+# API straight from the browser: DigitalOcean, Linode and Hetzner all allow it (CORS). The key stays in the page.
+LAUNCH_PROVIDERS = {
+    "digitalocean": {
+        "name": "DigitalOcean", "api": "https://api.digitalocean.com/v2",
+        "tokens": "https://cloud.digitalocean.com/account/api/tokens",
+        "sizes": ["s-1vcpu-1gb", "s-1vcpu-2gb", "s-2vcpu-4gb"], "size": "s-1vcpu-2gb",
+        "near": {"west": ["sfo3", "sfo2"], "America": ["nyc3", "tor1", "nyc1", "sfo3"],
+                 "Europe": ["ams3", "fra1", "lon1"], "Asia": ["sgp1", "blr1"], "Australia": ["syd1"],
+                 "other": ["nyc3"]},
+    },
+    "linode": {
+        "name": "Linode", "api": "https://api.linode.com/v4",
+        "tokens": "https://cloud.linode.com/profile/tokens",
+        "sizes": ["g6-nanode-1", "g6-standard-1", "g6-standard-2"], "size": "g6-standard-1",
+        "near": {"west": ["us-west", "us-lax", "us-sea"], "America": ["us-east", "us-ord", "ca-central", "us-iad"],
+                 "Europe": ["eu-central", "nl-ams", "eu-west", "fr-par"],
+                 "Asia": ["ap-south", "sg-sin-2", "ap-northeast"], "Australia": ["ap-southeast", "au-mel"],
+                 "other": ["us-east"]},
+    },
+    "hetzner": {
+        "name": "Hetzner", "api": "https://api.hetzner.cloud/v1",
+        "tokens": "https://console.hetzner.com/projects",
+        "near": {"west": ["hil", "ash"], "America": ["ash", "hil"], "Europe": ["fsn1", "nbg1", "hel1"],
+                 "Asia": ["sin"], "Australia": ["sin"], "other": ["fsn1", "nbg1", "hel1"]},
+    },
+}
+
+LAUNCH_SCRIPT = r"""
+(function () {
+  var P = JSON.parse(document.getElementById('launch-data').textContent);
+  var form = document.getElementById('setup');
+  var provider = document.getElementById('l-provider');
+  var key = document.getElementById('l-token');
+  var check = document.getElementById('l-check');
+  var size = document.getElementById('l-size');
+  var region = document.getElementById('l-region');
+  var create = document.getElementById('l-create');
+  var choices = document.getElementById('l-choices');
+  var status = document.getElementById('l-status');
+  var sizes = [];
+  var regionNames = {};
+  var busy = false;
+  var made = false;
+
+  var zone = 'UTC';
+  try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) {}
+  var part = zone.split('/')[0];
+  var near = /Los_Angeles|Vancouver|Denver|Phoenix|Edmonton|Boise|Tijuana/.test(zone) ? 'west' : part;
+
+  function say(text, kind, html) {
+    var li = document.createElement('li');
+    li.className = kind || '';
+    if (html) { li.appendChild(html); } else { li.textContent = text; }
+    status.appendChild(li);
+    return li;
+  }
+  function el(tag, text, attrs) {
+    var e = document.createElement(tag);
+    if (text) { e.textContent = text; }
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function para(parts) {
+    var p = document.createElement('span');
+    parts.forEach(function (x) { p.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); });
+    return p;
+  }
+  function secret(length) {
+    var abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+    var bytes = new Uint32Array(length);
+    crypto.getRandomValues(bytes);
+    return Array.prototype.map.call(bytes, function (b) { return abc[b % abc.length]; }).join('');
+  }
+  function api(method, path, body) {
+    var p = P[provider.value];
+    var headers = {'Authorization': 'Bearer ' + key.value.trim()};
+    if (body) { headers['Content-Type'] = 'application/json'; }
+    return fetch(p.api + path, {method: method, headers: headers, body: body ? JSON.stringify(body) : undefined})
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (r.ok) { return j; }
+          var m = j.message || (j.error && j.error.message) ||
+            (j.errors && j.errors.map(function (e) { return (e.field ? e.field + ': ' : '') + e.reason; }).join('; ')) ||
+            ('error ' + r.status);
+          if (r.status === 401) { throw new Error('The key wasn’t accepted (' + m + '). Check that you copied all of it, and that it hasn’t expired.'); }
+          if (r.status === 403) { throw new Error('The key isn’t allowed to do this (' + m + '). See which permissions it needs, above.'); }
+          throw new Error(p.name + ' said: ' + m);
+        });
+      }, function () { throw new Error('Couldn’t reach ' + p.name + '. Check your internet connection, then try again.'); });
+  }
+
+  // Sizes and their regions, as [{id, label, memory (MB), regions: [id]}].
+  function loadSizes() {
+    var p = P[provider.value];
+    if (provider.value === 'digitalocean') {
+      return Promise.all([api('GET', '/sizes?per_page=200'), api('GET', '/regions?per_page=200')]).then(function (r) {
+        r[1].regions.forEach(function (x) { if (x.available) { regionNames[x.slug] = x.name; } });
+        return r[0].sizes.filter(function (s) { return s.available && p.sizes.indexOf(s.slug) >= 0; }).map(function (s) {
+          return {id: s.slug, memory: s.memory, regions: s.regions.filter(function (x) { return regionNames[x]; }),
+                  label: (s.memory / 1024) + ' GB memory, ' + s.vcpus + ' CPU, $' + s.price_monthly + ' a month'};
+        });
+      });
+    }
+    if (provider.value === 'linode') {
+      return Promise.all([api('GET', '/linode/instances?page_size=25'), api('GET', '/linode/types'),
+                          api('GET', '/regions?page_size=200')]).then(function (r) {
+        var ids = [];
+        r[2].data.forEach(function (x) {
+          if (x.status === 'ok' && x.capabilities.indexOf('Linodes') >= 0 && (x.site_type || 'core') === 'core') {
+            regionNames[x.id] = x.label; ids.push(x.id);
+          }
+        });
+        return r[1].data.filter(function (t) { return p.sizes.indexOf(t.id) >= 0; }).map(function (t) {
+          return {id: t.id, memory: t.memory, regions: ids,
+                  label: (t.memory / 1024) + ' GB memory, ' + t.vcpus + ' CPU, $' + t.price.monthly + ' a month'};
+        });
+      });
+    }
+    var x86Only = window.ploneSetupLines().x86Only;
+    return Promise.all([api('GET', '/server_types?per_page=50'), api('GET', '/locations')]).then(function (r) {
+      r[1].locations.forEach(function (x) { regionNames[x.name] = x.city + ', ' + x.country; });
+      return r[0].server_types.filter(function (t) {
+        return !t.deprecation && !t.deprecated && t.cpu_type === 'shared' && t.memory <= 8 &&
+          (t.architecture === 'x86' || !x86Only);
+      }).map(function (t) {
+        var where = t.locations ? t.locations.filter(function (l) { return !l.deprecation && l.available !== false; })
+                                             .map(function (l) { return l.name; })
+                                : t.prices.map(function (x) { return x.location; });
+        var price = Math.min.apply(null, t.prices.map(function (x) { return parseFloat(x.price_monthly.gross); }));
+        return {id: t.name, memory: t.memory * 1024, regions: where,
+                label: t.memory + ' GB memory, ' + t.cores + ' CPU' + (t.architecture === 'arm' ? ' (Arm)' : '') +
+                       ', from €' + price.toFixed(2) + ' a month'};
+      }).filter(function (s) { return s.regions.length; });
+    });
+  }
+
+  function fillRegions() {
+    var s = sizes.filter(function (x) { return x.id === size.value; })[0];
+    var p = P[provider.value];
+    region.textContent = '';
+    if (!s) { return; }
+    var list = s.regions.slice().sort(function (a, b) { return (regionNames[a] || a).localeCompare(regionNames[b] || b); });
+    list.forEach(function (id) { region.appendChild(el('option', (regionNames[id] || id) + ' (' + id + ')', {value: id})); });
+    var best = (p.near[near] || p.near.other).concat(p.near.other).filter(function (id) { return list.indexOf(id) >= 0; })[0];
+    region.value = best || list[0];
+  }
+
+  function reset() {
+    sizes = []; regionNames = {};
+    choices.hidden = true;
+    create.disabled = true;
+    document.querySelectorAll('[data-provider]').forEach(function (x) { x.hidden = x.getAttribute('data-provider') !== provider.value; });
+  }
+
+  check.addEventListener('click', function () {
+    if (busy) { return; }
+    if (!key.value.trim()) { key.focus(); return; }
+    busy = true; check.disabled = true; status.textContent = '';
+    var waiting = say('Checking the key with ' + P[provider.value].name + '…', 'wait');
+    loadSizes().then(function (list) {
+      list.sort(function (a, b) { return a.memory - b.memory; });
+      sizes = list;
+      size.textContent = '';
+      list.forEach(function (s) { size.appendChild(el('option', s.label, {value: s.id, title: s.id})); });
+      var p = P[provider.value];
+      var pick = list.filter(function (s) { return s.id === p.size; })[0] || list.filter(function (s) { return s.memory >= 2048; })[0] || list[0];
+      if (!pick) { throw new Error('None of the usual server sizes is available right now.'); }
+      size.value = pick.id;
+      fillRegions();
+      status.removeChild(waiting);
+      say('The key works. Choose a size and a place, then create your server.', 'good');
+      choices.hidden = false;
+      create.disabled = made;
+    }).catch(function (e) {
+      waiting.className = 'bad'; waiting.textContent = e.message;
+    }).then(function () { busy = false; check.disabled = false; });
+  });
+
+  provider.addEventListener('change', function () { reset(); status.textContent = ''; });
+  key.addEventListener('input', function () { reset(); });
+  size.addEventListener('change', fillRegions);
+  // A theme made only for x86 changes which Hetzner sizes fit, so check the key again.
+  var x86 = window.ploneSetupLines().x86Only;
+  form.addEventListener('lines', function () {
+    var now = window.ploneSetupLines().x86Only;
+    if (now !== x86 && provider.value === 'hetzner' && sizes.length) { reset(); }
+    x86 = now;
+  });
+
+  create.addEventListener('click', function () {
+    if (busy || made) { return; }
+    var typed = window.ploneSetupLines().adminPassword;
+    var admin = typed.length >= 12 ? typed : secret(20);
+    var c = window.ploneSetupLines({ADMIN_PASSWORD: admin});
+    if (c.blocking) { say('First fix the settings marked in the form above.', 'bad'); return; }
+    busy = true; create.disabled = true; check.disabled = true;
+    var p = P[provider.value];
+    var name = 'plone-in-a-box-' + secret(4).toLowerCase();
+    var rootPassword = '';
+    var waiting = say('Creating your server at ' + p.name + '…', 'wait');
+    var made_;
+    if (provider.value === 'digitalocean') {
+      made_ = api('POST', '/droplets', {name: name, region: region.value, size: size.value, image: 'ubuntu-26-04-x64',
+                                        ipv6: true, monitoring: true, user_data: c.text})
+        .then(function (j) { return {id: j.droplet.id}; });
+    } else if (provider.value === 'linode') {
+      rootPassword = secret(32);
+      made_ = api('POST', '/linode/instances', {label: name, region: region.value, type: size.value,
+                                                 image: 'linode/ubuntu26.04', root_pass: rootPassword, booted: true,
+                                                 stackscript_id: P.linode.stackscript, stackscript_data: c.settings,
+                                                 tags: ['plone-in-a-box']})
+        .then(function (j) { return {id: j.id, ip: j.ipv4 && j.ipv4[0]}; });
+    } else {
+      made_ = api('POST', '/servers', {name: name, server_type: size.value, location: region.value, image: 'ubuntu-26.04',
+                                       user_data: c.text, labels: {app: 'plone-in-a-box'},
+                                       public_net: {enable_ipv4: true, enable_ipv6: true}})
+        .then(function (j) { rootPassword = j.root_password || ''; return {id: j.server.id, ip: j.server.public_net.ipv4 && j.server.public_net.ipv4.ip}; });
+    }
+    made_.then(function (server) {
+      made = true;
+      waiting.textContent = 'Your server ' + name + ' is being created.';
+      return server.ip ? server.ip : waitForAddress(server.id);
+    }).then(function (ip) {
+      status.removeChild(waiting);
+      done(p, name, ip, c, admin, typed.length >= 12, rootPassword);
+    }).catch(function (e) {
+      waiting.className = 'bad'; waiting.textContent = e.message;
+      if (!made) { create.disabled = false; check.disabled = false; }
+    }).then(function () { busy = false; });
+  });
+
+  function waitForAddress(id) {
+    return new Promise(function (resolve, reject) {
+      var tries = 0;
+      (function again() {
+        api('GET', '/droplets/' + id).then(function (j) {
+          var v4 = (j.droplet.networks.v4 || []).filter(function (n) { return n.type === 'public'; })[0];
+          if (v4) { resolve(v4.ip_address); }
+          else if (++tries > 60) { reject(new Error('The server was created, but it has no address yet. Look for it in your DigitalOcean account.')); }
+          else { setTimeout(again, 5000); }
+        }, reject);
+      })();
+    });
+  }
+
+  function done(p, name, ip, c, admin, typed, rootPassword) {
+    var site = 'http://' + ip;
+    say('', 'good', para(['Your server is created, at ', el('a', site, {href: site, target: '_blank', rel: 'noopener'}),
+      '. Setup takes about 10 minutes: open it now, and the page shows how far it got.']));
+    if (typed) {
+      say('Log in as admin, with the password you chose.', 'good');
+    } else {
+      var code = el('code', admin);
+      say('', 'wait', para(['Your admin password: ', code,
+        '. Save it in your password manager now: it’s shown only here, and you log in as admin with it.']));
+    }
+    if (c.domain) {
+      var checkUrl = '../domain/?domain=' + encodeURIComponent(c.domain) + '&ip=' + encodeURIComponent(ip);
+      say('', 'wait', para(['Now point ', el('strong', c.domain), ' at ' + ip + ', in the next few minutes, so setup can get the HTTPS certificate: ',
+        el('a', 'see what to add, and check it', {href: checkUrl, target: '_blank', rel: 'noopener'}), '.']));
+    }
+    if (rootPassword) {
+      say('', '', para(['The server’s root password, for ' + p.name + '’s console if you ever need it: ',
+        el('code', rootPassword), '. Save it with the admin password.']));
+    } else if (provider.value === 'digitalocean') {
+      say('DigitalOcean emails you the server’s root password, for its console if you ever need it.', '');
+    }
+    say('', 'wait', para(['Last step: ', el('a', 'delete the key at ' + p.name, {href: p.tokens, target: '_blank', rel: 'noopener'}),
+      '. The server doesn’t need it, and nothing here kept it.']));
+    key.value = '';
+  }
+
+  reset();
+})();
+"""
+
+
+def launch_section():
+    """The one-click part of the Create your site page."""
+    do, li, hz = (LAUNCH_PROVIDERS[p] for p in ("digitalocean", "linode", "hetzner"))
+    return f"""<h2 id="create">Or let this page create the server</h2>
+<p>With a key from your cloud company, this page creates the server for you, with the settings above. It talks to
+your cloud company straight from your browser: the key isn't saved, and isn't sent to us or anyone else. Delete it
+once the server is up.</p>
+<div class="launch">
+<div class="field"><label for="l-provider">Your cloud company</label><select id="l-provider">
+<option value="digitalocean">DigitalOcean</option>
+<option value="linode">Linode (Akamai)</option>
+<option value="hetzner">Hetzner</option>
+</select></div>
+<div data-provider="digitalocean"><p>Make a key: in DigitalOcean, open <a href="{do["tokens"]}">API → Tokens</a> and
+click <strong>Generate New Token</strong>. Choose the shortest <strong>Expiration</strong>, choose <strong>Custom
+Scopes</strong>, and tick <strong>droplet</strong> (create and read), <strong>regions</strong> (read) and
+<strong>sizes</strong> (read); DigitalOcean adds any others they need. Then copy the key.</p></div>
+<div data-provider="linode" hidden><p>Make a key: in Cloud Manager, open <a href="{li["tokens"]}">your profile → API
+Tokens</a> and click <strong>Create a Personal Access Token</strong>. Choose the shortest <strong>Expiry</strong>,
+set <strong>Linodes</strong> to <strong>Read/Write</strong> and everything else to <strong>No Access</strong>. Then
+copy the key.</p></div>
+<div data-provider="hetzner" hidden><p>Make a key: in the <a href="{hz["tokens"]}">Hetzner Console</a>, create a
+<strong>new project</strong> just for this server, open it, then <strong>Security → API tokens → Generate API
+token</strong>, with <strong>Read &amp; Write</strong>. A Hetzner key can't be limited further, which is why it gets
+its own project. Then copy the key.</p></div>
+<div class="field"><label for="l-token">Your key</label><input type="password" id="l-token" spellcheck="false"
+autocomplete="off"></div>
+<p><button type="button" id="l-check" class="quiet">Check the key</button></p>
+<div id="l-choices" hidden>
+<div class="field"><label for="l-size">Server size</label><select id="l-size"></select>
+<p class="note">1 GB is enough for a small site; 2 GB or more for a busier one, or with a theme.</p></div>
+<div class="field"><label for="l-region">Where</label><select id="l-region"></select>
+<p class="note">Near your visitors. Where the server is can also matter for data protection rules.</p></div>
+<p><button type="button" id="l-create" disabled>Create my server</button></p>
+</div>
+<ul id="l-status" class="status" aria-live="polite"></ul>
+</div>"""
+
+
+def launch_data():
+    data = {k: {f: v for f, v in p.items()} for k, p in LAUNCH_PROVIDERS.items()}
+    data["linode"]["stackscript"] = int(LINODE_STACKSCRIPT)
+    return json.dumps(data).replace("</", "<\\/")
+
+
+def user_data_defaults():
+    """{variable: default} from the export lines in src/user-data.sh."""
+    text = open(os.path.join(ROOT, "src", "user-data.sh"), encoding="utf-8").read()
+    return dict(re.findall(r"^export ([A-Z_]+)='([^']*)'$", text, re.M))
+
+
+def setup_field(name, label, kind, hint, defaults):
+    fid = f"f-{name}"
+    help_text = f'<p class="note">{hint}</p>' if hint else ""
+    if kind == "yesno":
+        checked = " checked" if defaults[name] == "yes" else ""
+        return (f'<div class="field"><label class="check"><input type="checkbox" id="{fid}"{checked}> '
+                f'{html.escape(label)}</label>{help_text}</div>')
+    if kind == "timezone":
+        control = f'<select id="{fid}"></select>'
+    else:
+        input_type = {"secret": "password", "email": "email", "url": "url", "number": "number"}.get(kind, "text")
+        complete = "new-password" if kind == "secret" else "off"
+        control = (f'<input type="{input_type}" id="{fid}" value="{html.escape(defaults[name])}" spellcheck="false" '
+                   f'autocomplete="{complete}">')
+    return f'<div class="field"><label for="{fid}">{html.escape(label)}</label>{control}{help_text}</div>'
+
+
+def setup_page(version, entries):
+    """Create your site: fill in a form, then copy the setup text or let the page create the server."""
+    defaults = user_data_defaults()
+    fields = [f for _title, group in SETUP_GROUPS for f in group] + SETUP_MORE
+    missing = [f[0] for f in fields if f[0] not in defaults]
+    if missing:
+        raise CatalogError("the Create your site page has settings that src/user-data.sh doesn't: " + ", ".join(missing))
+    names = {f[0] for f in fields}
+    order = [name for name in defaults if name in names]
+    themes = {e["id"]: {"name": e["name"], "settings": [[var, value] for var, _p, _f, value in settings(e)],
+                        "x86_only": ready_made(e) and e["arm"] != "yes"}
+              for e in entries if settings(e)}
+    launcher = ("curl -fsSL --retry 10 --retry-all-errors -o /root/plone-in-a-box.sh "
+                f"https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/{version}/src/StackScript"
+                " && bash /root/plone-in-a-box.sh")
+    data = {"order": order, "defaults": {n: defaults[n] for n in order}, "themes": themes, "launcher": launcher,
+            "labels": {f[0]: f[1] for f in fields}}
+    data_json = json.dumps(data).replace("</", "<\\/")  # in a <script> element, only "</" needs escaping
+
+    theme_options = "\n".join(f'<option value="{html.escape(e["id"])}">{html.escape(e["name"])}</option>'
+                              for e in entries if settings(e))
+    groups = []
+    for title, group in SETUP_GROUPS:
+        inner = "\n".join(setup_field(*f, defaults) for f in group)
+        if title == "Your site":
+            inner += f"""
+<div class="field"><label for="f-theme">Theme or distribution</label><select id="f-theme">
+<option value="">Standard Volto</option>
+{theme_options}
+</select><p class="note">The same ones as the <a href="../try/">Try It pages</a>.</p></div>"""
+        groups.append(f"<fieldset><legend>{html.escape(title)}</legend>\n{inner}\n</fieldset>")
+    more = "\n".join(setup_field(*f, defaults) for f in SETUP_MORE)
+    groups_html = "\n".join(groups)
+    body = f"""<h1>Create your site</h1>
+<p class="lead">Fill in what you want, then copy the setup text into a new DigitalOcean or Hetzner server, or
+<a href="#create">let this page create the server</a> on DigitalOcean, Linode or Hetzner.</p>
+<p><strong>Nothing you type is sent to us.</strong> The setup text is made in your browser. It contains your
+passwords, so paste it only into your cloud company's form; if this page creates the server, it goes straight
+to your cloud company, and nowhere else.</p>
+
+<form id="setup" autocomplete="off">
+{groups_html}
+<details><summary>More settings, for the technical</summary>
+<fieldset><legend>More</legend>
+{more}
+</fieldset>
+</details>
+</form>
+
+<h2 id="your-lines">Copy the setup text</h2>
+<ul id="problems" class="problems" hidden></ul>
+<div class="copy"><pre><code id="lines"></code></pre></div>
+<ol>
+<li>Create an Ubuntu 26.04 server with 1 GB of memory or more: in DigitalOcean, <strong>Create → Droplets</strong>;
+in the <a href="https://console.hetzner.com">Hetzner Console</a>, your project's <strong>Create server</strong>.</li>
+<li>Paste the setup text into <strong>Additional Options → Startup scripts</strong> (DigitalOcean) or
+<strong>Cloud config</strong> (Hetzner), and create the server.</li>
+<li>Open the server's IP address in a browser. Setup takes about 10 minutes, and the page shows how far it got.</li>
+</ol>
+<p class="note">More detail: <a href="{GUIDE}#option-c-digitalocean">DigitalOcean</a>,
+<a href="{GUIDE}#option-d-hetzner">Hetzner</a>. On Linode, the
+<a href="https://cloud.linode.com/stackscripts/{LINODE_STACKSCRIPT}">StackScript</a> is already a form with the same
+settings, and so is <a href="{html.escape(AWS_LAUNCH)}">Launch on AWS</a>.</p>
+{launch_section()}
+<noscript><p>This page needs JavaScript to make the setup text. Without it, use
+<a href="https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/{version}/src/user-data.sh">user-data.sh</a>
+and fill in its setting lines.</p></noscript>
+<style>{SETUP_STYLE}</style>
+<script type="application/json" id="setup-data">{data_json}</script>
+<script>{SETUP_SCRIPT}</script>
+<script type="application/json" id="launch-data">{launch_data()}</script>
+<script>{LAUNCH_SCRIPT}</script>"""
+    return page("Create your site: Plone in a Box™",
+                "Fill in a form for your Plone in a Box site, then copy the setup text or let the page create the server "
+                "on DigitalOcean, Linode or Hetzner.", body)
+
+
+# --- The domain page ------------------------------------------------------------------------------
+# Shows the DNS record to add for a domain, at whichever company runs its DNS, and checks it until it points at the
+# server. Lookups go to Cloudflare's DNS-over-HTTPS service, which web pages may call.
+DNS_HELP = [  # (part of a name server's name, company, help page about adding an A record)
+    ("cloudflare.com", "Cloudflare", "https://developers.cloudflare.com/dns/manage-dns-records/how-to/create-dns-records/"),
+    ("domaincontrol.com", "GoDaddy", "https://www.godaddy.com/help/add-an-a-record-19238"),
+    ("registrar-servers.com", "Namecheap", "https://www.namecheap.com/support/knowledgebase/article.aspx/319/2237/how-can-i-set-up-an-a-address-record-for-my-domain/"),
+    ("squarespacedns.com", "Squarespace", "https://support.squarespace.com/hc/en-us/articles/360002101888"),
+    ("googledomains.com", "Squarespace (formerly Google Domains)", "https://support.squarespace.com/hc/en-us/articles/360002101888"),
+    ("ui-dns.", "IONOS", "https://www.ionos.com/help/domains/dns-settings/"),
+    ("porkbun.com", "Porkbun", "https://kb.porkbun.com/article/68-how-to-edit-dns-records"),
+    ("gandi.net", "Gandi", "https://docs.gandi.net/en/domain_names/common_operations/dns_records.html"),
+    ("digitalocean.com", "DigitalOcean", "https://docs.digitalocean.com/products/networking/dns/how-to/manage-records/"),
+    ("linode.com", "Linode", "https://techdocs.akamai.com/cloud-computing/docs/manage-dns-records"),
+    ("hetzner.", "Hetzner", "https://docs.hetzner.com/networking/dns/"),
+    ("awsdns", "Amazon Route 53", "https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-creating.html"),
+    ("wixdns.net", "Wix", "https://support.wix.com/en/article/adding-or-updating-a-records-in-your-wix-account"),
+]
+# Cloudflare's proxy addresses (cloudflare.com/ips-v4): a record pointing here has the orange cloud on.
+CLOUDFLARE_V4 = ["173.245.48.0/20", "103.21.244.0/22", "103.22.200.0/22", "103.31.4.0/22", "141.101.64.0/18",
+                 "108.162.192.0/18", "190.93.240.0/20", "188.114.96.0/20", "197.234.240.0/22", "198.41.128.0/17",
+                 "162.158.0.0/15", "104.16.0.0/13", "104.24.0.0/14", "172.64.0.0/13", "131.0.72.0/22"]
+
+DOMAIN_SCRIPT = r"""
+(function () {
+  var data = JSON.parse(document.getElementById('domain-data').textContent);
+  var form = document.getElementById('domain-form');
+  var nameEl = document.getElementById('d-domain');
+  var ipEl = document.getElementById('d-ip');
+  var out = document.getElementById('d-result');
+  var timer = null;
+  var q = new URLSearchParams(location.search);
+  if (q.get('domain')) { nameEl.value = q.get('domain'); }
+  if (q.get('ip')) { ipEl.value = q.get('ip'); }
+
+  function el(tag, text, attrs) {
+    var e = document.createElement(tag);
+    if (text) { e.textContent = text; }
+    Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); });
+    return e;
+  }
+  function line(kind, parts) {
+    var li = el('li');
+    li.className = kind;
+    parts.forEach(function (x) { li.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); });
+    return li;
+  }
+  function lookup(name, type) {
+    return fetch('https://cloudflare-dns.com/dns-query?name=' + encodeURIComponent(name) + '&type=' + type,
+                 {headers: {accept: 'application/dns-json'}, cache: 'no-store'}).then(function (r) { return r.json(); });
+  }
+  function bare(n) { return n.replace(/\.$/, '').toLowerCase(); }
+  function v4(ip) { var p = ip.split('.').map(Number); return (((p[0] << 24) >>> 0) + (p[1] << 16) + (p[2] << 8) + p[3]) >>> 0; }
+  function cloudflare(ip) {
+    if (!/^\d+\.\d+\.\d+\.\d+$/.test(ip)) { return false; }
+    return data.cloudflare.some(function (c) {
+      var parts = c.split('/');
+      var mask = (~0 << (32 - +parts[1])) >>> 0;
+      return ((v4(ip) & mask) >>> 0) === ((v4(parts[0]) & mask) >>> 0);
+    });
+  }
+  function clean(text) {
+    text = text.trim().replace(/^[a-z]+:\/\//i, '').split(/[\/?#:]/)[0];
+    try { return new URL('http://' + text).hostname.replace(/\.$/, ''); } catch (e) { return ''; }
+  }
+  function NotFound(message) { this.message = message; }
+
+  // The DNS zone the domain is in: where its records are kept. A CNAME's answer comes from the zone it points
+  // into, so for a CNAME, ask about the name above it.
+  function findZone(name) {
+    return lookup(name, 'SOA').then(function (soa) {
+      var answer = soa.Answer || [];
+      if (answer.some(function (r) { return r.type === 6 && bare(r.name) === name; })) { return name; }
+      if (answer.some(function (r) { return r.type === 5 && bare(r.name) === name; })) {
+        return name.indexOf('.') > 0 ? findZone(name.slice(name.indexOf('.') + 1)) : '';
+      }
+      var rec = (soa.Authority || []).filter(function (r) { return r.type === 6; })[0];
+      var zone = rec ? bare(rec.name) : '';
+      // A domain nobody has registered gets its answer from the registry: org, or co.uk and the like.
+      var labels = zone.split('.');
+      if (labels.length === 1 || (labels.length === 2 && labels[1].length === 2 &&
+          /^(co|com|org|net|ac|gov|edu|or|ne|go|gv|ltd|plc|nom|gob)$/.test(labels[0]))) { return ''; }
+      return zone;
+    });
+  }
+
+  function run(again) {
+    clearTimeout(timer);
+    var domain = clean(nameEl.value);
+    var ip = ipEl.value.trim();
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) {
+      out.textContent = '';
+      out.appendChild(line('bad', ['That doesn’t look like a domain name. Type one such as www.example.org.']));
+      return;
+    }
+    if (ip && !/^\d+\.\d+\.\d+\.\d+$/.test(ip)) {
+      out.textContent = '';
+      out.appendChild(line('bad', ['The server address should look like 203.0.113.10: four numbers with dots.']));
+      return;
+    }
+    if (!again) { out.textContent = ''; out.appendChild(line('wait', ['Looking up ' + domain + '…'])); }
+    findZone(domain).then(function (zone) {
+      if (!zone) { throw new NotFound(domain + ' doesn\u2019t seem to be registered yet. Check the spelling, or register it first.'); }
+      return Promise.all([lookup(zone, 'NS'), lookup(domain, 'A'), lookup(domain, 'CNAME')]).then(function (r) {
+        show(domain, ip, zone, (r[0].Answer || []).filter(function (x) { return x.type === 2; }).map(function (x) { return bare(x.data); }),
+             (r[1].Answer || []).filter(function (x) { return x.type === 1; }).map(function (x) { return x.data; }),
+             (r[2].Answer || []).filter(function (x) { return x.type === 5; }).map(function (x) { return bare(x.data); }));
+      });
+    }).catch(function (e) {
+      out.textContent = '';
+      out.appendChild(line('bad', [e instanceof NotFound ? e.message : 'The lookup didn’t work. Check your internet connection, then try again.']));
+    });
+  }
+
+  function show(domain, ip, zone, ns, a, cname) {
+    out.textContent = '';
+    var host = domain === zone ? '@' : domain.slice(0, -(zone.length + 1));
+    var table = el('table'); table.className = 'record';
+    [['Type', 'A'], ['Name (or Host)', host], ['Value (or Points to)', ip || 'your server’s IP address'],
+     ['TTL', 'the lowest offered, or Auto']].forEach(function (row) {
+      var tr = el('tr'); tr.appendChild(el('th', row[0])); tr.appendChild(el('td', row[1])); table.appendChild(tr);
+    });
+    var company = null;
+    ns.forEach(function (n) { data.help.forEach(function (h) { if (!company && n.indexOf(h[0]) >= 0) { company = h; } }); });
+    out.appendChild(company
+      ? line('', ['Your domain’s DNS is at ', el('strong', company[1]), '. Add this record there (',
+                  el('a', 'how', {href: company[2], target: '_blank', rel: 'noopener'}), '):'])
+      : line('', ['Your domain’s DNS is run by ' + (ns.length ? ns[0] : 'your domain company') +
+                  '. Add this record in that company’s DNS settings:']));
+    var holder = el('li'); holder.appendChild(table);
+    holder.appendChild(el('p', 'If there’s already an A record or a CNAME for ' + (host === '@' ? 'the domain itself' : host) +
+      ', change it instead of adding another.', {'class': 'note'}));
+    out.appendChild(holder);
+
+    var ready = false;
+    if (cname.length) {
+      out.appendChild(line('bad', [domain + ' is a CNAME, pointing at ' + cname[0] + '. Delete it, then add the A record above.']));
+    } else if (!a.length) {
+      out.appendChild(line('wait', ['Not yet: ' + domain + ' doesn’t point anywhere.']));
+    } else if (!ip) {
+      out.appendChild(line('', [domain + ' points at ' + a.join(', ') + '. Fill in your server’s address to check it.']));
+    } else if (a.length === 1 && a[0] === ip) {
+      ready = true;
+      out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. If you set the server up with this domain, setup gets the HTTPS certificate by itself. For a server that’s already running, see ',
+        el('a', 'Adding a domain later', {href: data.later}), '.']));
+    } else if (a.indexOf(ip) >= 0) {
+      out.appendChild(line('bad', [domain + ' points at your server, and also at ' + a.filter(function (x) { return x !== ip; }).join(', ') + '. Delete the other A records.']));
+    } else if (a.some(cloudflare)) {
+      out.appendChild(line('bad', [domain + ' points at Cloudflare’s proxy (the orange cloud). Point it at ' + ip + ' and set it to ',
+        el('strong', 'DNS only'), ' (the grey cloud) for now. Once the site works, see ',
+        el('a', 'Behind Cloudflare', {href: data.cloudflareHelp}), ' to turn the proxy back on.']));
+    } else {
+      out.appendChild(line('wait', ['Not yet: ' + domain + ' points at ' + a.join(', ') + ', not at ' + ip + '.']));
+    }
+    if (ip && !ready) {
+      out.appendChild(line('', ['Checking again every 15 seconds. Changes usually show within a few minutes, sometimes an hour.']));
+      timer = setTimeout(function () { run(true); }, 15000);
+    }
+  }
+
+  form.addEventListener('submit', function (e) { e.preventDefault(); run(false); });
+  if (nameEl.value) { run(false); }
+})();
+"""
+
+
+def domain_page():
+    """Which DNS record to add, where, and whether it works yet."""
+    data = {"help": [list(h) for h in DNS_HELP], "cloudflare": CLOUDFLARE_V4,
+            "later": f"{GUIDE}#adding-a-domain-later", "cloudflareHelp": f"{GUIDE}#behind-cloudflare"}
+    data_json = json.dumps(data).replace("</", "<\\/")
+    body = f"""<h1>Your domain</h1>
+<p class="lead">To use your own domain name, such as <code>www.example.org</code>, for your Plone in a Box site,
+add one DNS record at the company that runs your domain's DNS. This page tells you what to add and where, and
+checks it until it works.</p>
+<form id="domain-form" autocomplete="off">
+<div class="field"><label for="d-domain">Domain name</label><input type="text" id="d-domain" spellcheck="false"
+placeholder="www.example.org"></div>
+<div class="field"><label for="d-ip">Your server's IP address</label><input type="text" id="d-ip" spellcheck="false"
+inputmode="decimal" placeholder="203.0.113.10"><p class="note">In your cloud company's list of servers. Without it,
+the page shows where the domain points now.</p></div>
+<p class="launch"><button type="submit">Check</button></p>
+</form>
+<ul id="d-result" class="status" aria-live="polite"></ul>
+<p class="note">The lookups go to Cloudflare's public DNS service (1.1.1.1); nothing is sent to us. More detail in
+the setup guide: <a href="{GUIDE}#before-you-start">Before you start</a> and
+<a href="{GUIDE}#adding-a-domain-later">Adding a domain later</a>.</p>
+<noscript><p>This page needs JavaScript. Without it, add an <code>A</code> record for your domain with your
+server's IP address, and check it with <code>dig +short</code> followed by the domain.</p></noscript>
+<style>{SETUP_STYLE}</style>
+<script type="application/json" id="domain-data">{data_json}</script>
+<script>{DOMAIN_SCRIPT}</script>"""
+    return page("Your domain: Plone in a Box™",
+                "What DNS record to add for your Plone in a Box site, where, and whether it works yet.", body)
+
+
 def pages(entries):
-    """{path relative to docs/: content} for the start page and everything in docs/try/."""
+    """{path relative to docs/: content} for the start page, the Create your site and domain pages, and docs/try/."""
     version = release()
-    out = {"index.html": start_page(version, entries), "try/index.html": index_page(entries)}
+    out = {"index.html": start_page(version, entries), "try/index.html": index_page(entries),
+           "setup/index.html": setup_page(version, entries), "domain/index.html": domain_page()}
     for entry in entries:
         if entry["try_it"] == "yes":
             out[f"try/{entry['id']}/index.html"] = try_page(entry, version)
@@ -695,11 +1499,12 @@ def pages(entries):
 
 
 def existing_pages():
-    """The pages written by pages(): the start page and docs/try/, relative to docs/."""
+    """The pages written by pages(): the start page, docs/setup/, docs/domain/ and docs/try/, relative to docs/."""
     found = {}
-    start = os.path.join(DOCS, "index.html")
-    if os.path.exists(start):
-        found["index.html"] = open(start, encoding="utf-8").read()
+    for rel in ("index.html", "setup/index.html", "domain/index.html"):
+        path = os.path.join(DOCS, rel)
+        if os.path.exists(path):
+            found[rel] = open(path, encoding="utf-8").read()
     for folder, _dirs, files in os.walk(PAGES):
         for f in files:
             path = os.path.join(folder, f)
@@ -738,16 +1543,16 @@ def main(argv):
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "w", encoding="utf-8") as f:
                     f.write(text)
-            print(f"Wrote {len(wanted)} pages: docs/index.html and docs/try/")
+            print(f"Wrote {len(wanted)} pages: docs/index.html, docs/setup/, docs/domain/ and docs/try/")
             return 0
         if command == "check":
             have = existing_pages()
             stale = sorted(set(wanted) ^ set(have) | {r for r in wanted if have.get(r) != wanted[r]})
             if stale:
-                print("docs/index.html or docs/try/ isn't up to date with addons.yml and the release: run "
+                print("docs/index.html, docs/setup/, docs/domain/ or docs/try/ isn't up to date with addons.yml and the release: run "
                       "python3 scripts/catalog.py pages, and commit. Different: " + ", ".join(stale), file=sys.stderr)
                 return 1
-            print(f"addons.yml: {len(entries)} entries, docs/index.html and docs/try/ up to date")
+            print(f"addons.yml: {len(entries)} entries, docs/index.html, docs/setup/, docs/domain/ and docs/try/ up to date")
             return 0
     except CatalogError as error:
         print(f"error: {error}", file=sys.stderr)

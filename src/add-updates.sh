@@ -69,6 +69,12 @@ main() {
   APP_DIR="$APP_DIR" bash -euo pipefail "$block_file" </dev/null
   rm -f "$block_file"
   say "Installed plone-update and plone-backup"
+  # Setup records its release (2.28 and later), for plone-stats; servers set up
+  # before that don't know theirs, so their reports say so instead of "?".
+  if [[ ! -s "$STATE_DIR/release" ]]; then
+    mkdir -p "$STATE_DIR"
+    printf '%s\n' "before 2.28" > "$STATE_DIR/release"
+  fi
   systemctl enable --now plone-backup.timer
   say "The database is backed up every night, and packed once a week (sudo plone-backup to run it now)"
   systemctl enable --now plone-backup-check.timer
