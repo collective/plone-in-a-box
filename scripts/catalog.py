@@ -1116,8 +1116,16 @@ LAUNCH_SCRIPT = r"""
 
   function done(p, name, ip, c, admin, typed, rootPassword) {
     var site = 'http://' + ip;
-    say('', 'good', para(['Your server is created, at ', el('a', site, {href: site, target: '_blank', rel: 'noopener'}),
-      '. Setup takes about 10 minutes: open it now, and the page shows how far it got.']));
+    var link = function (url) { return el('a', url, {href: url, target: '_blank', rel: 'noopener'}); };
+    if (c.domain) {
+      // Once setup is done, the site is at the domain: the address is only for following setup.
+      var home = (/LETSENCRYPT_EMAIL='/.test(c.text) ? 'https://' : 'http://') + c.domain;
+      say('', 'good', para(['Your server is created. Setup takes about 10 minutes: follow it at ', link(site),
+        '. When it’s done, your site is at ', link(home), '.']));
+    } else {
+      say('', 'good', para(['Your server is created, at ', link(site),
+        '. Setup takes about 10 minutes: open it now, and the page shows how far it got.']));
+    }
     if (typed) {
       say('Log in as admin, with the password you chose.', 'good');
     } else {
@@ -1126,7 +1134,7 @@ LAUNCH_SCRIPT = r"""
         '. Save it in your password manager now: it’s shown only here, and you log in as admin with it.']));
     }
     if (c.domain) {
-      var checkUrl = '../domain/?domain=' + encodeURIComponent(c.domain) + '&ip=' + encodeURIComponent(ip);
+      var checkUrl = '../domain/?domain=' + encodeURIComponent(c.domain) + '&ip=' + encodeURIComponent(ip) + '&from=setup';
       say('', 'wait', para(['Now point ', el('strong', c.domain), ' at ' + ip + ', in the next few minutes, so setup can get the HTTPS certificate: ',
         el('a', 'see what to add, and check it', {href: checkUrl, target: '_blank', rel: 'noopener'}), '.']));
     }
@@ -1325,6 +1333,8 @@ DOMAIN_SCRIPT = r"""
   var q = new URLSearchParams(location.search);
   if (q.get('domain')) { nameEl.value = q.get('domain'); }
   if (q.get('ip')) { ipEl.value = q.get('ip'); }
+  // Opened from Create your site, for the server it just made with this domain: setup gets the certificate.
+  var fromSetup = q.get('from') === 'setup' ? {domain: q.get('domain'), ip: q.get('ip')} : null;
 
   function el(tag, text, attrs) {
     var e = document.createElement(tag);
@@ -1415,27 +1425,33 @@ DOMAIN_SCRIPT = r"""
     });
     var company = null;
     ns.forEach(function (n) { data.help.forEach(function (h) { if (!company && n.indexOf(h[0]) >= 0) { company = h; } }); });
-    out.appendChild(company
-      ? line('', ['Your domain’s DNS is at ', el('strong', company[1]), '. Add this record there (',
-                  el('a', 'how', {href: company[2], target: '_blank', rel: 'noopener'}), '):'])
-      : line('', ['Your domain’s DNS is run by ' + (ns.length ? ns[0] : 'your domain company') +
-                  '. Add this record in that company’s DNS settings:']));
-    var holder = el('li'); holder.appendChild(table);
-    holder.appendChild(el('p', 'If there’s already an A record or a CNAME for ' + (host === '@' ? 'the domain itself' : host) +
-      ', change it instead of adding another.', {'class': 'note'}));
-    out.appendChild(holder);
+    // Once the record is there, the instructions for adding it are only in the way.
+    var ready = !cname.length && !!ip && a.length === 1 && a[0] === ip;
+    if (!ready) {
+      out.appendChild(company
+        ? line('', ['Your domain’s DNS is at ', el('strong', company[1]), '. Add this record there (',
+                    el('a', 'how', {href: company[2], target: '_blank', rel: 'noopener'}), '):'])
+        : line('', ['Your domain’s DNS is run by ' + (ns.length ? ns[0] : 'your domain company') +
+                    '. Add this record in that company’s DNS settings:']));
+      var holder = el('li'); holder.appendChild(table);
+      holder.appendChild(el('p', 'If there’s already an A record or a CNAME for ' + (host === '@' ? 'the domain itself' : host) +
+        ', change it instead of adding another.', {'class': 'note'}));
+      out.appendChild(holder);
+    }
 
-    var ready = false;
     if (cname.length) {
       out.appendChild(line('bad', [domain + ' is a CNAME, pointing at ' + cname[0] + '. Delete it, then add the A record above.']));
     } else if (!a.length) {
       out.appendChild(line('wait', ['Not yet: ' + domain + ' doesn’t point anywhere.']));
     } else if (!ip) {
       out.appendChild(line('', [domain + ' points at ' + a.join(', ') + '. Fill in your server’s address to check it.']));
-    } else if (a.length === 1 && a[0] === ip) {
-      ready = true;
-      out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. If you set the server up with this domain, setup gets the HTTPS certificate by itself. For a server that’s already running, see ',
-        el('a', 'Adding a domain later', {href: data.later}), '.']));
+    } else if (ready) {
+      if (fromSetup && ip === fromSetup.ip && domain === clean(fromSetup.domain)) {
+        out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. Setup gets the HTTPS certificate by itself: nothing more to do.']));
+      } else {
+        out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. If you set the server up with this domain, setup gets the HTTPS certificate by itself. For a server that’s already running, see ',
+          el('a', 'Adding a domain later', {href: data.later}), '.']));
+      }
     } else if (a.indexOf(ip) >= 0) {
       out.appendChild(line('bad', [domain + ' points at your server, and also at ' + a.filter(function (x) { return x !== ip; }).join(', ') + '. Delete the other A records.']));
     } else if (a.some(cloudflare)) {
@@ -1447,6 +1463,9 @@ DOMAIN_SCRIPT = r"""
     }
     if (ip && !ready) {
       out.appendChild(line('', ['Checking again every 15 seconds. Changes usually show within a few minutes, sometimes an hour.']));
+      if (!cname.length) {
+        out.appendChild(line('', ['Don’t open ' + domain + ' in your browser until this page says it’s ready: your computer may remember that it doesn’t exist, for up to half an hour.']));
+      }
       timer = setTimeout(function () { run(true); }, 15000);
     }
   }
