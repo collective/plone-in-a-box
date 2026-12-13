@@ -858,6 +858,13 @@ summary { cursor: pointer; color: var(--link); }
 .launch button:disabled { opacity: .5; cursor: default; }
 .launch button.quiet { background: transparent; color: var(--link); }
 .launch h3 { margin: 1.4rem 0 .4rem; }
+.ways { display: flex; flex-wrap: wrap; gap: .8rem; margin: 1.2rem 0; }
+.way { flex: 1 1 14rem; display: block; padding: .9rem 1.1rem; border: 2px solid var(--line); border-radius: 8px;
+  text-decoration: none; color: inherit; }
+.way strong { display: block; color: var(--link); margin-bottom: .2rem; }
+.way span { color: var(--muted); }
+.way.main { border-color: var(--link); background: var(--panel); }
+.way.main strong { font-size: 1.15rem; }
 .providers { display: flex; flex-wrap: wrap; gap: .6rem; }
 .providers legend { font-size: 1.15rem; margin-bottom: .4rem; }
 .providers label { flex: 1 1 9rem; display: flex; align-items: center; gap: .5rem; padding: .8rem 1rem;
@@ -1188,7 +1195,7 @@ LAUNCH_SCRIPT = r"""
 def launch_section():
     """The one-click part of the Create your site page."""
     do, li, hz = (LAUNCH_PROVIDERS[p] for p in ("digitalocean", "linode", "hetzner"))
-    return f"""<h2 id="create">Or let this page create the server</h2>
+    return f"""<h2 id="create">Create your server</h2>
 <p>With a key from your cloud company, this page creates the server for you, with the settings above. It talks to
 your cloud company straight from your browser: the key isn't saved, and isn't sent to us or anyone else. Delete it
 once the server is up.</p>
@@ -1291,8 +1298,14 @@ def setup_page(version, entries):
     more = "\n".join(setup_field(*f, defaults) for f in SETUP_MORE)
     groups_html = "\n".join(groups)
     body = f"""<h1>Create your site</h1>
-<p class="lead">Fill in what you want, then copy the setup text into a new DigitalOcean or Hetzner server, or
-<a href="#create">let this page create the server</a> on DigitalOcean, Linode or Hetzner.</p>
+<p class="lead">Fill in what you want, then let this page create your server. All you need is an account with
+DigitalOcean, Linode or Hetzner, and a key from it: the page shows you how.</p>
+<div class="ways">
+<a class="way main" href="#create"><strong>Easiest: this page creates the server</strong>
+<span>Fill in the form, then four short steps below. On DigitalOcean, Linode or Hetzner.</span></a>
+<a class="way" href="#your-lines"><strong>Or copy the setup text</strong>
+<span>And paste it into a server you create yourself, on DigitalOcean or Hetzner.</span></a>
+</div>
 <p><strong>Nothing you type is sent to us.</strong> The setup text is made in your browser. It contains your
 passwords, so paste it only into your cloud company's form; if this page creates the server, it goes straight
 to your cloud company, and nowhere else.</p>
@@ -1305,9 +1318,11 @@ to your cloud company, and nowhere else.</p>
 </fieldset>
 </details>
 </form>
-
-<h2 id="your-lines">Copy the setup text</h2>
 <ul id="problems" class="problems" hidden></ul>
+{launch_section()}
+
+<h2 id="your-lines">Or copy the setup text</h2>
+<p>Instead of letting this page create the server, you can create it yourself and paste this in.</p>
 <div class="copy"><pre><code id="lines"></code></pre></div>
 <ol>
 <li>Create an Ubuntu 26.04 server with 1 GB of memory or more: in DigitalOcean, <strong>Create → Droplets</strong>;
@@ -1320,7 +1335,6 @@ in the <a href="https://console.hetzner.com">Hetzner Console</a>, your project's
 <a href="{GUIDE}#option-d-hetzner">Hetzner</a>. On Linode, the
 <a href="https://cloud.linode.com/stackscripts/{LINODE_STACKSCRIPT}">StackScript</a> is already a form with the same
 settings, and so is <a href="{html.escape(AWS_LAUNCH)}">Launch on AWS</a>.</p>
-{launch_section()}
 <noscript><p>This page needs JavaScript to make the setup text. Without it, use
 <a href="https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/{version}/src/user-data.sh">user-data.sh</a>
 and fill in its setting lines.</p></noscript>
