@@ -246,6 +246,9 @@ summary { cursor: pointer; color: var(--link); }
     }
     if (ip && !ready) {
       out.appendChild(line('', ['Checking again every 15 seconds. Changes usually show within a few minutes, sometimes an hour.']));
+      if (!cname.length) {
+        out.appendChild(line('', ['Don’t open ' + domain + ' in your browser until this page says it’s ready: your computer may remember that it doesn’t exist, for up to half an hour.']));
+      }
       timer = setTimeout(function () { run(true); }, 15000);
     }
   }

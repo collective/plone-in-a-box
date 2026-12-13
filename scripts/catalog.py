@@ -1116,8 +1116,16 @@ LAUNCH_SCRIPT = r"""
 
   function done(p, name, ip, c, admin, typed, rootPassword) {
     var site = 'http://' + ip;
-    say('', 'good', para(['Your server is created, at ', el('a', site, {href: site, target: '_blank', rel: 'noopener'}),
-      '. Setup takes about 10 minutes: open it now, and the page shows how far it got.']));
+    var link = function (url) { return el('a', url, {href: url, target: '_blank', rel: 'noopener'}); };
+    if (c.domain) {
+      // Once setup is done, the site is at the domain: the address is only for following setup.
+      var home = (/LETSENCRYPT_EMAIL='/.test(c.text) ? 'https://' : 'http://') + c.domain;
+      say('', 'good', para(['Your server is created. Setup takes about 10 minutes: follow it at ', link(site),
+        '. When it’s done, your site is at ', link(home), '.']));
+    } else {
+      say('', 'good', para(['Your server is created, at ', link(site),
+        '. Setup takes about 10 minutes: open it now, and the page shows how far it got.']));
+    }
     if (typed) {
       say('Log in as admin, with the password you chose.', 'good');
     } else {
@@ -1455,6 +1463,9 @@ DOMAIN_SCRIPT = r"""
     }
     if (ip && !ready) {
       out.appendChild(line('', ['Checking again every 15 seconds. Changes usually show within a few minutes, sometimes an hour.']));
+      if (!cname.length) {
+        out.appendChild(line('', ['Don’t open ' + domain + ' in your browser until this page says it’s ready: your computer may remember that it doesn’t exist, for up to half an hour.']));
+      }
       timer = setTimeout(function () { run(true); }, 15000);
     }
   }
