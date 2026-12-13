@@ -60,10 +60,10 @@ footer { margin-top: 3rem; color: var(--muted); font-size: .9rem; }
 <main>
 <h1>Create your site</h1>
 <p class="lead">Fill in what you want, then let this page create your server. All you need is an account with
-DigitalOcean, Linode or Hetzner, and a key from it: the page shows you how.</p>
+DigitalOcean, Linode, Hetzner or AWS: the page shows you what to do.</p>
 <div class="ways">
 <a class="way main" href="#create"><strong>Easiest: this page creates the server</strong>
-<span>Fill in the form, then four short steps below. On DigitalOcean, Linode or Hetzner.</span></a>
+<span>Fill in the form, then a few short steps below. On DigitalOcean, Linode, Hetzner or AWS.</span></a>
 <a class="way" href="#your-lines"><strong>Or copy the setup text</strong>
 <span>And paste it into a server you create yourself, on DigitalOcean or Hetzner.</span></a>
 </div>
@@ -128,15 +128,25 @@ to your cloud company, and nowhere else.</p>
 </form>
 <ul id="problems" class="problems" hidden></ul>
 <h2 id="create">Create your server</h2>
-<p>With a key from your cloud company, this page creates the server for you, with the settings above. It talks to
-your cloud company straight from your browser: the key isn't saved, and isn't sent to us or anyone else. Delete it
-once the server is up.</p>
+<p>Choose your cloud company, and the page walks you through the rest, with the settings above. On DigitalOcean,
+Linode and Hetzner, it creates the server with a key from your cloud company, straight from your browser: the key
+isn't saved, and isn't sent to us or anyone else. On AWS, it opens AWS's own form.</p>
 <div class="launch">
 <fieldset class="providers"><legend>1. Choose your cloud company</legend>
 <label><input type="radio" name="l-provider" value="digitalocean" autocomplete="off"> DigitalOcean</label>
 <label><input type="radio" name="l-provider" value="linode" autocomplete="off"> Linode (Akamai)</label>
 <label><input type="radio" name="l-provider" value="hetzner" autocomplete="off"> Hetzner</label>
+<label><input type="radio" name="l-provider" value="aws" autocomplete="off"> AWS</label>
 </fieldset>
+<div data-provider="aws" hidden><h3>2. Open AWS's own form</h3>
+<p>On AWS, no key is needed: this opens AWS's Launch Stack form with the settings above filled in. Sign in to AWS,
+type your admin password there (passwords aren't put in the link, because a link stays in your browser's history),
+then click <strong>Create stack</strong>. When it says <strong>CREATE_COMPLETE</strong>, open the
+<strong>SiteURL</strong> on its <strong>Outputs</strong> tab.</p>
+<p><button type="button" id="l-aws">Open the AWS form</button></p>
+<p class="note">It opens in US East (N. Virginia); you can choose another region at the top of AWS's page first.
+The server, a <code>t3.small</code>, costs more than the other companies' smallest ones.</p>
+</div>
 <div data-provider="digitalocean" hidden><h3>2. Make a key at DigitalOcean</h3><p>In DigitalOcean, open <a href="https://cloud.digitalocean.com/account/api/tokens">API → Tokens</a> and
 click <strong>Generate New Token</strong>. Choose the shortest <strong>Expiration</strong>, choose <strong>Custom
 Scopes</strong>, and tick <strong>droplet</strong> (create and read), <strong>regions</strong> (read) and
@@ -305,7 +315,7 @@ summary { cursor: pointer; color: var(--link); }
   update();
 })();
 </script>
-<script type="application/json" id="launch-data">{"digitalocean": {"name": "DigitalOcean", "api": "https://api.digitalocean.com/v2", "tokens": "https://cloud.digitalocean.com/account/api/tokens", "sizes": ["s-1vcpu-1gb", "s-1vcpu-2gb", "s-2vcpu-4gb"], "size": "s-1vcpu-2gb", "near": {"west": ["sfo3", "sfo2"], "America": ["nyc3", "tor1", "nyc1", "sfo3"], "Europe": ["ams3", "fra1", "lon1"], "Asia": ["sgp1", "blr1"], "Australia": ["syd1"], "other": ["nyc3"]}}, "linode": {"name": "Linode", "api": "https://api.linode.com/v4", "tokens": "https://cloud.linode.com/profile/tokens", "sizes": ["g6-nanode-1", "g6-standard-1", "g6-standard-2"], "size": "g6-standard-1", "near": {"west": ["us-west", "us-lax", "us-sea"], "America": ["us-east", "us-ord", "ca-central", "us-iad"], "Europe": ["eu-central", "nl-ams", "eu-west", "fr-par"], "Asia": ["ap-south", "sg-sin-2", "ap-northeast"], "Australia": ["ap-southeast", "au-mel"], "other": ["us-east"]}, "stackscript": 931893}, "hetzner": {"name": "Hetzner", "api": "https://api.hetzner.cloud/v1", "tokens": "https://console.hetzner.com/projects", "near": {"west": ["hil", "ash"], "America": ["ash", "hil"], "Europe": ["fsn1", "nbg1", "hel1"], "Asia": ["sin"], "Australia": ["sin"], "other": ["fsn1", "nbg1", "hel1"]}}}</script>
+<script type="application/json" id="launch-data">{"digitalocean": {"name": "DigitalOcean", "api": "https://api.digitalocean.com/v2", "tokens": "https://cloud.digitalocean.com/account/api/tokens", "sizes": ["s-1vcpu-1gb", "s-1vcpu-2gb", "s-2vcpu-4gb"], "size": "s-1vcpu-2gb", "near": {"west": ["sfo3", "sfo2"], "America": ["nyc3", "tor1", "nyc1", "sfo3"], "Europe": ["ams3", "fra1", "lon1"], "Asia": ["sgp1", "blr1"], "Australia": ["syd1"], "other": ["nyc3"]}}, "linode": {"name": "Linode", "api": "https://api.linode.com/v4", "tokens": "https://cloud.linode.com/profile/tokens", "sizes": ["g6-nanode-1", "g6-standard-1", "g6-standard-2"], "size": "g6-standard-1", "near": {"west": ["us-west", "us-lax", "us-sea"], "America": ["us-east", "us-ord", "ca-central", "us-iad"], "Europe": ["eu-central", "nl-ams", "eu-west", "fr-par"], "Asia": ["ap-south", "sg-sin-2", "ap-northeast"], "Australia": ["ap-southeast", "au-mel"], "other": ["us-east"]}, "stackscript": 931893}, "hetzner": {"name": "Hetzner", "api": "https://api.hetzner.cloud/v1", "tokens": "https://console.hetzner.com/projects", "near": {"west": ["hil", "ash"], "America": ["ash", "hil"], "Europe": ["fsn1", "nbg1", "hel1"], "Asia": ["sin"], "Australia": ["sin"], "other": ["fsn1", "nbg1", "hel1"]}}, "aws": {"name": "AWS", "launch": "https://us-east-1.console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/create/review?templateURL=https%3A%2F%2Fplone-in-a-box-templates.s3.us-east-1.amazonaws.com%2Flatest%2Fcloudformation.yaml&stackName=plone-in-a-box", "params": {"DOMAIN": "Domain", "LETSENCRYPT_EMAIL": "LetsEncryptEmail", "SITE_TIMEZONE": "SiteTimezone", "SITE_LANGUAGE": "SiteLanguage", "STARTER_CONTENT": "StarterContent", "PLONE_VERSION": "PloneVersion", "VOLTO_VERSION": "VoltoVersion", "ADDONS": "Addons", "FRONTEND_IMAGE": "FrontendImage", "BACKEND_IMAGE": "BackendImage", "REGISTRY_USER": "RegistryUser", "DEMO_USER": "DemoUser", "DEMO_ROLES": "DemoRoles", "AUTO_UPDATE": "AutoUpdate", "SMTP_HOST": "SmtpHost", "SMTP_PORT": "SmtpPort", "SMTP_USER": "SmtpUser", "EMAIL_FROM": "EmailFrom", "REPORT_EMAIL": "ReportEmail", "LOG_SERVER": "LogServer", "LOG_REQUESTS": "LogRequests", "METRICS_ENDPOINT": "MetricsEndpoint", "METRICS_USER": "MetricsUser", "CONTROL_PANEL": "ControlPanel", "SHARE_STATS": "ShareStats"}}}</script>
 <script>
 (function () {
   var P = JSON.parse(document.getElementById('launch-data').textContent);
@@ -438,7 +448,7 @@ summary { cursor: pointer; color: var(--link); }
     choices.hidden = true;
     create.disabled = true;
     document.querySelectorAll('[data-provider]').forEach(function (x) { x.hidden = x.getAttribute('data-provider') !== provider.value; });
-    keyPart.hidden = !provider.value;
+    keyPart.hidden = !provider.value || provider.value === 'aws';
     document.getElementById('l-name').textContent = provider.value ? P[provider.value].name : '';
   }
 
@@ -482,6 +492,18 @@ summary { cursor: pointer; color: var(--link); }
   });
 
   provider.addEventListener('change', function () { reset(); status.textContent = ''; });
+  // AWS: its own form, opened with the settings that aren't secret.
+  document.getElementById('l-aws').addEventListener('click', function () {
+    var c = window.ploneSetupLines();
+    status.textContent = '';
+    if (c.blocking) { say('First fix the settings marked in the form above.', 'bad'); return; }
+    var url = P.aws.launch;
+    Object.keys(c.settings).forEach(function (name) {
+      var param = P.aws.params[name];
+      if (param) { url += '&param_' + param + '=' + encodeURIComponent(c.settings[name]); }
+    });
+    window.open(url, '_blank', 'noopener');
+  });
   key.addEventListener('input', function () { reset(); });
   size.addEventListener('change', fillRegions);
   // A theme made only for x86 changes which Hetzner sizes fit, so check the key again.

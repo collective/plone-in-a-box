@@ -11,7 +11,8 @@
   or Hetzner, the same page creates the server, with a size and place you
   choose. It talks to your cloud company straight from your browser, the key
   isn't kept, and the page says how to delete it afterwards. With no admin
-  password filled in, it makes one up and shows it to you.
+  password filled in, it makes one up and shows it to you. On AWS, it opens
+  AWS's own Launch Stack form with your settings filled in, except passwords.
 
 - **Your domain:** a page that shows which DNS record to add for your domain,
   and where (Cloudflare, GoDaddy, Namecheap, Squarespace and others), then

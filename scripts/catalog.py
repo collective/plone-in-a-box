@@ -1042,7 +1042,7 @@ LAUNCH_SCRIPT = r"""
     choices.hidden = true;
     create.disabled = true;
     document.querySelectorAll('[data-provider]').forEach(function (x) { x.hidden = x.getAttribute('data-provider') !== provider.value; });
-    keyPart.hidden = !provider.value;
+    keyPart.hidden = !provider.value || provider.value === 'aws';
     document.getElementById('l-name').textContent = provider.value ? P[provider.value].name : '';
   }
 
@@ -1086,6 +1086,18 @@ LAUNCH_SCRIPT = r"""
   });
 
   provider.addEventListener('change', function () { reset(); status.textContent = ''; });
+  // AWS: its own form, opened with the settings that aren't secret.
+  document.getElementById('l-aws').addEventListener('click', function () {
+    var c = window.ploneSetupLines();
+    status.textContent = '';
+    if (c.blocking) { say('First fix the settings marked in the form above.', 'bad'); return; }
+    var url = P.aws.launch;
+    Object.keys(c.settings).forEach(function (name) {
+      var param = P.aws.params[name];
+      if (param) { url += '&param_' + param + '=' + encodeURIComponent(c.settings[name]); }
+    });
+    window.open(url, '_blank', 'noopener');
+  });
   key.addEventListener('input', function () { reset(); });
   size.addEventListener('change', fillRegions);
   // A theme made only for x86 changes which Hetzner sizes fit, so check the key again.
@@ -1196,15 +1208,25 @@ def launch_section():
     """The one-click part of the Create your site page."""
     do, li, hz = (LAUNCH_PROVIDERS[p] for p in ("digitalocean", "linode", "hetzner"))
     return f"""<h2 id="create">Create your server</h2>
-<p>With a key from your cloud company, this page creates the server for you, with the settings above. It talks to
-your cloud company straight from your browser: the key isn't saved, and isn't sent to us or anyone else. Delete it
-once the server is up.</p>
+<p>Choose your cloud company, and the page walks you through the rest, with the settings above. On DigitalOcean,
+Linode and Hetzner, it creates the server with a key from your cloud company, straight from your browser: the key
+isn't saved, and isn't sent to us or anyone else. On AWS, it opens AWS's own form.</p>
 <div class="launch">
 <fieldset class="providers"><legend>1. Choose your cloud company</legend>
 <label><input type="radio" name="l-provider" value="digitalocean" autocomplete="off"> DigitalOcean</label>
 <label><input type="radio" name="l-provider" value="linode" autocomplete="off"> Linode (Akamai)</label>
 <label><input type="radio" name="l-provider" value="hetzner" autocomplete="off"> Hetzner</label>
+<label><input type="radio" name="l-provider" value="aws" autocomplete="off"> AWS</label>
 </fieldset>
+<div data-provider="aws" hidden><h3>2. Open AWS's own form</h3>
+<p>On AWS, no key is needed: this opens AWS's Launch Stack form with the settings above filled in. Sign in to AWS,
+type your admin password there (passwords aren't put in the link, because a link stays in your browser's history),
+then click <strong>Create stack</strong>. When it says <strong>CREATE_COMPLETE</strong>, open the
+<strong>SiteURL</strong> on its <strong>Outputs</strong> tab.</p>
+<p><button type="button" id="l-aws">Open the AWS form</button></p>
+<p class="note">It opens in US East (N. Virginia); you can choose another region at the top of AWS's page first.
+The server, a <code>t3.small</code>, costs more than the other companies' smallest ones.</p>
+</div>
 <div data-provider="digitalocean" hidden><h3>2. Make a key at DigitalOcean</h3><p>In DigitalOcean, open <a href="{do["tokens"]}">API → Tokens</a> and
 click <strong>Generate New Token</strong>. Choose the shortest <strong>Expiration</strong>, choose <strong>Custom
 Scopes</strong>, and tick <strong>droplet</strong> (create and read), <strong>regions</strong> (read) and
@@ -1235,9 +1257,24 @@ spellcheck="false" autocomplete="off"></div>
 </div>"""
 
 
+# Settings never put in the AWS form's link: a link stays in the browser's history.
+AWS_SECRET = {"ADMIN_PASSWORD", "DEMO_PASSWORD", "SMTP_PASSWORD", "REGISTRY_TOKEN", "LOG_TOKEN", "METRICS_TOKEN",
+              "NOTIFY_URL", "SPAMHAUS_KEY"}
+
+
+def aws_params():
+    """{setting: the Launch Stack template's parameter for it}, for the settings that can go in the link."""
+    text = open(os.path.join(ROOT, "src", "aws", "cloudformation.yaml"), encoding="utf-8").read()
+    names = re.findall(r"^  ([A-Za-z]+):\n", text.split("\nParameters:", 1)[1].split("\nResources:", 1)[0], re.M)
+    by_key = {n.lower(): n for n in names}
+    return {var: by_key[var.replace("_", "").lower()] for var in user_data_defaults()
+            if var not in AWS_SECRET and var.replace("_", "").lower() in by_key}
+
+
 def launch_data():
     data = {k: {f: v for f, v in p.items()} for k, p in LAUNCH_PROVIDERS.items()}
     data["linode"]["stackscript"] = int(LINODE_STACKSCRIPT)
+    data["aws"] = {"name": "AWS", "launch": AWS_LAUNCH, "params": aws_params()}
     return json.dumps(data).replace("</", "<\\/")
 
 
@@ -1299,10 +1336,10 @@ def setup_page(version, entries):
     groups_html = "\n".join(groups)
     body = f"""<h1>Create your site</h1>
 <p class="lead">Fill in what you want, then let this page create your server. All you need is an account with
-DigitalOcean, Linode or Hetzner, and a key from it: the page shows you how.</p>
+DigitalOcean, Linode, Hetzner or AWS: the page shows you what to do.</p>
 <div class="ways">
 <a class="way main" href="#create"><strong>Easiest: this page creates the server</strong>
-<span>Fill in the form, then four short steps below. On DigitalOcean, Linode or Hetzner.</span></a>
+<span>Fill in the form, then a few short steps below. On DigitalOcean, Linode, Hetzner or AWS.</span></a>
 <a class="way" href="#your-lines"><strong>Or copy the setup text</strong>
 <span>And paste it into a server you create yourself, on DigitalOcean or Hetzner.</span></a>
 </div>
