@@ -7,17 +7,22 @@
   linked from the start page and the setup guide. Nothing you type is sent to
   us: the setup text is made in your browser.
 
-- **Or let the page create the server:** with a key from DigitalOcean, Linode
+- **Let the page create the server:** with a key from DigitalOcean, Linode
   or Hetzner, the same page creates the server, with a size and place you
   choose. It talks to your cloud company straight from your browser, the key
   isn't kept, and the page says how to delete it afterwards. With no admin
-  password filled in, it makes one up and shows it to you.
+  password filled in, it makes one up and shows it to you. On AWS, it opens
+  AWS's own Launch Stack form with your settings filled in, except passwords.
 
 - **Your domain:** a page that shows which DNS record to add for your domain,
   and where (Cloudflare, GoDaddy, Namecheap, Squarespace and others), then
   checks it every 15 seconds until it points at your server. It spots a
   CNAME in the way, or Cloudflare's proxy turned on. At
   collective.github.io/plone-in-a-box/domain/.
+
+- **Your server's address takes you to your domain:** on a server set up with
+  a domain name, opening the server's IP address now takes you to the site at
+  your domain, instead of showing "404 Not Found".
 
 - **Usage statistics from older servers:** a server set up before 2.28 that
   gets `plone-stats` by running the add-updates command again now reports its
