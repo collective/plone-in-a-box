@@ -5155,7 +5155,22 @@ else
       SITE_URL="https://${DOMAIN}"
       # Browsers then use HTTPS only, for a year.
       echo 'add_header Strict-Transport-Security max-age=31536000 always;' >> /etc/nginx/snippets/plone-headers.conf
-      systemctl reload nginx
+      # certbot's redirect answers any other name with a 404, so the server's
+      # bare address (the link people get when the server is created) would
+      # show "Not Found": send it to the domain instead.
+      cat > /etc/nginx/sites-available/plone-address <<EOF
+server {
+  listen 80;
+  listen [::]:80;
+  server_name "~^[0-9.]+\$" "~^\[[0-9a-fA-F:]+\]\$";
+  server_tokens off;
+  location / {
+    return 301 https://${DOMAIN}\$request_uri;
+  }
+}
+EOF
+      ln -sf /etc/nginx/sites-available/plone-address /etc/nginx/sites-enabled/plone-address
+      nginx -t && systemctl reload nginx
     else
       log "certbot failed (is DNS for ${DOMAIN} pointing at this server?). The site is still available over HTTP; re-run: certbot --nginx -d ${DOMAIN}"
     fi

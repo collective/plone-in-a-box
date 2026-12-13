@@ -19,6 +19,10 @@
   CNAME in the way, or Cloudflare's proxy turned on. At
   collective.github.io/plone-in-a-box/domain/.
 
+- **Your server's address takes you to your domain:** on a server set up with
+  a domain name, opening the server's IP address now takes you to the site at
+  your domain, instead of showing "404 Not Found".
+
 - **Usage statistics from older servers:** a server set up before 2.28 that
   gets `plone-stats` by running the add-updates command again now reports its
   release as "before 2.28" instead of "?".
