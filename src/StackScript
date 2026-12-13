@@ -5170,7 +5170,12 @@ server {
 }
 EOF
       ln -sf /etc/nginx/sites-available/plone-address /etc/nginx/sites-enabled/plone-address
-      nginx -t && systemctl reload nginx
+      if ! nginx -t 2>/dev/null; then
+        # Never leave nginx with a config it won't start with.
+        rm -f /etc/nginx/sites-enabled/plone-address
+        log "The redirect from the server's address to ${DOMAIN} didn't pass nginx's check; left out"
+      fi
+      systemctl reload nginx
     else
       log "certbot failed (is DNS for ${DOMAIN} pointing at this server?). The site is still available over HTTP; re-run: certbot --nginx -d ${DOMAIN}"
     fi
