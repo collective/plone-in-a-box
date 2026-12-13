@@ -851,12 +851,22 @@ input[type=text], input[type=password], input[type=email], input[type=url], inpu
 input[aria-invalid=true] { border-color: #c0392b; }
 details { margin: 1.2rem 0; }
 summary { cursor: pointer; color: var(--link); }
+.warning { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid #d68910;
+  border-radius: 8px; padding: .6rem .9rem; margin: .6rem 0 0; color: var(--fg); }
+.warning::before { content: "⚠️ "; }
 .problems { background: var(--panel); border: 1px solid var(--line); border-left: 6px solid #d68910;
   border-radius: 8px; padding: .6rem 1.2rem .6rem 2.4rem; }
 .launch button { font: inherit; font-weight: 700; padding: .55rem 1.1rem; border-radius: 6px; cursor: pointer;
   border: 1px solid var(--link); background: var(--link); color: var(--bg); }
 .launch button:disabled { opacity: .5; cursor: default; }
 .launch button.quiet { background: transparent; color: var(--link); }
+.launch h3 { margin: 1.4rem 0 .4rem; }
+.providers { display: flex; flex-wrap: wrap; gap: .6rem; }
+.providers legend { font-size: 1.4rem; font-weight: 700; margin-bottom: .4rem; }
+.providers label { flex: 1 1 9rem; display: flex; align-items: center; gap: .5rem; padding: .8rem 1rem;
+  border: 2px solid var(--line); border-radius: 8px; cursor: pointer; font-weight: 700; }
+.providers label:has(input:checked) { border-color: var(--link); background: var(--panel); }
+.providers input { width: 1.2rem; height: 1.2rem; margin: 0; }
 .status { list-style: none; padding: 0; }
 .status li { margin: .5rem 0; padding: .6rem .9rem; border-radius: 8px; border: 1px solid var(--line);
   background: var(--panel); overflow-wrap: anywhere; }
@@ -900,7 +910,14 @@ LAUNCH_SCRIPT = r"""
 (function () {
   var P = JSON.parse(document.getElementById('launch-data').textContent);
   var form = document.getElementById('setup');
-  var provider = document.getElementById('l-provider');
+  // The chosen cloud company ('' until one is chosen), like the select it replaces.
+  var radios = Array.prototype.slice.call(document.querySelectorAll('input[name="l-provider"]'));
+  var provider = {
+    get value() { var c = radios.filter(function (x) { return x.checked; })[0]; return c ? c.value : ''; },
+    set value(v) { radios.forEach(function (x) { x.checked = x.value === v; }); },
+    addEventListener: function (type, fn) { radios.forEach(function (x) { x.addEventListener(type, fn); }); }
+  };
+  var keyPart = document.getElementById('l-key');
   var key = document.getElementById('l-token');
   var check = document.getElementById('l-check');
   var size = document.getElementById('l-size');
@@ -953,7 +970,7 @@ LAUNCH_SCRIPT = r"""
           var m = j.message || (j.error && j.error.message) ||
             (j.errors && j.errors.map(function (e) { return (e.field ? e.field + ': ' : '') + e.reason; }).join('; ')) ||
             ('error ' + r.status);
-          if (r.status === 401) { throw new Error('The key wasn’t accepted (' + m + '). Check that you copied all of it, and that it hasn’t expired.'); }
+          if (r.status === 401) { throw new Error('The key wasn’t accepted (' + m + '). Check that it’s from ' + p.name + ', the company chosen in step 1, that you copied all of it, and that it hasn’t expired.'); }
           if (r.status === 403) { throw new Error('The key isn’t allowed to do this (' + m + '). See which permissions it needs, above.'); }
           throw new Error(p.name + ' said: ' + m);
         });
@@ -1021,11 +1038,31 @@ LAUNCH_SCRIPT = r"""
     choices.hidden = true;
     create.disabled = true;
     document.querySelectorAll('[data-provider]').forEach(function (x) { x.hidden = x.getAttribute('data-provider') !== provider.value; });
+    keyPart.hidden = !provider.value || provider.value === 'aws';
+    document.getElementById('l-none').hidden = !!provider.value;
+    awsNote.hidden = provider.value !== 'aws';
+    if (provider.value === 'aws') { showAwsPassword(); }
+    document.getElementById('l-name').textContent = provider.value ? P[provider.value].name : '';
+  }
+
+  // Only DigitalOcean's keys can be told apart for sure (they start with dop_v1_); Linode's and Hetzner's look
+  // alike, so for those a rejected key gets a reminder of step 1 instead.
+  function wrongCompany(k) {
+    var isDO = /^dop_v1_/.test(k);
+    if (isDO && provider.value !== 'digitalocean') {
+      return 'This is a DigitalOcean key, but ' + P[provider.value].name + ' is chosen in step 1. Choose DigitalOcean there, or paste your ' + P[provider.value].name + ' key.';
+    }
+    if (!isDO && provider.value === 'digitalocean') {
+      return 'This isn’t a DigitalOcean key: those start with dop_v1_. If it’s from Linode or Hetzner, choose that in step 1.';
+    }
+    return '';
   }
 
   check.addEventListener('click', function () {
     if (busy) { return; }
     if (!key.value.trim()) { key.focus(); return; }
+    var wrong = wrongCompany(key.value.trim());
+    if (wrong) { status.textContent = ''; say(wrong, 'bad'); return; }
     busy = true; check.disabled = true; status.textContent = '';
     var waiting = say('Checking the key with ' + P[provider.value].name + '…', 'wait');
     loadSizes().then(function (list) {
@@ -1048,6 +1085,38 @@ LAUNCH_SCRIPT = r"""
   });
 
   provider.addEventListener('change', function () { reset(); status.textContent = ''; });
+  // AWS: its own form, opened with the settings that aren't secret.
+  document.getElementById('l-aws').addEventListener('click', function () {
+    var c = window.ploneSetupLines();
+    status.textContent = '';
+    if (c.blocking) { say('First fix the settings marked in the form above.', 'bad'); return; }
+    var url = P.aws.launch;
+    Object.keys(c.settings).forEach(function (name) {
+      var param = P.aws.params[name];
+      if (param) { url += '&param_' + param + '=' + encodeURIComponent(c.settings[name]); }
+    });
+    window.open(url, '_blank', 'noopener');
+    say('AWS’s form is open in a new tab. Put the admin password into its AdminPassword field.', 'good');
+  });
+  // The admin password for AWS's form: copied from step 2 without showing it, or chosen in AWS's form.
+  var awsCopy = document.getElementById('l-aws-copy');
+  function showAwsPassword() {
+    var chosen = window.ploneSetupLines().adminPassword.length >= 12;
+    document.getElementById('l-aws-pw-chosen').hidden = !chosen;
+    document.getElementById('l-aws-pw-none').hidden = chosen;
+    awsCopy.textContent = 'Copy the admin password';
+  }
+  awsCopy.addEventListener('click', function () {
+    navigator.clipboard.writeText(window.ploneSetupLines().adminPassword).then(
+      function () { awsCopy.textContent = 'Copied'; },
+      function () { awsCopy.textContent = 'Couldn’t copy: type it in AWS’s form'; });
+  });
+  form.addEventListener('lines', function () { if (provider.value === 'aws') { showAwsPassword(); } });
+  // Under the admin password in step 2: on AWS, it's pasted into AWS's form.
+  var awsNote = el('p', '', {'class': 'warning', role: 'note', hidden: ''});
+  awsNote.appendChild(el('strong', 'On AWS, this password doesn’t carry over to AWS’s form.'));
+  awsNote.appendChild(document.createTextNode(' You paste it in there: step 3 has a button to copy it. Left empty here, you choose one there instead.'));
+  document.getElementById('f-ADMIN_PASSWORD').parentNode.appendChild(awsNote);
   key.addEventListener('input', function () { reset(); });
   size.addEventListener('change', fillRegions);
   // A theme made only for x86 changes which Hetzner sizes fit, so check the key again.
@@ -1157,32 +1226,45 @@ LAUNCH_SCRIPT = r"""
 def launch_section():
     """The one-click part of the Create your site page."""
     do, li, hz = (LAUNCH_PROVIDERS[p] for p in ("digitalocean", "linode", "hetzner"))
-    return f"""<h2 id="create">Or let this page create the server</h2>
-<p>With a key from your cloud company, this page creates the server for you, with the settings above. It talks to
-your cloud company straight from your browser: the key isn't saved, and isn't sent to us or anyone else. Delete it
-once the server is up.</p>
+    return f"""<h2 id="create">3. Create your server</h2>
 <div class="launch">
-<div class="field"><label for="l-provider">Your cloud company</label><select id="l-provider">
-<option value="digitalocean">DigitalOcean</option>
-<option value="linode">Linode (Akamai)</option>
-<option value="hetzner">Hetzner</option>
-</select></div>
-<div data-provider="digitalocean"><p>Make a key: in DigitalOcean, open <a href="{do["tokens"]}">API → Tokens</a> and
+<p id="l-none">First choose where your site runs, in <a href="#where">step 1</a> at the top of the page.</p>
+<div data-provider="aws" hidden><h3>On AWS's own form</h3>
+<p>On AWS, no key is needed: the button below opens AWS's Launch Stack form, with your settings from step 2
+filled in, except the admin password. That isn't put in the link, because a link stays in your browser's history.</p>
+<ol>
+<li id="l-aws-pw-chosen">Copy your admin password, the one from step 2:
+<button type="button" id="l-aws-copy" class="quiet">Copy the admin password</button></li>
+<li id="l-aws-pw-none">No admin password in step 2: you'll choose one in AWS's form, at least 12 characters.</li>
+<li>Click <strong>Open the AWS form</strong>, below, and sign in to AWS if it asks.</li>
+<li>Paste or type the password into the form's <strong>AdminPassword</strong> field, and click <strong>Create stack</strong>
+at the bottom. Setup takes about 15 minutes; when the stack says <strong>CREATE_COMPLETE</strong>, your site's
+address is the <strong>SiteURL</strong> on its <strong>Outputs</strong> tab.</li>
+</ol>
+<p class="note">It opens in US East (N. Virginia); you can choose another region at the top of AWS's page first.
+The server, a <code>t3.small</code>, costs more than the other companies' smallest ones.</p>
+<p><button type="button" id="l-aws">Open the AWS form</button></p>
+</div>
+<div data-provider="digitalocean" hidden><h3>Make a key at DigitalOcean</h3><p>In DigitalOcean, open <a href="{do["tokens"]}">API → Tokens</a> and
 click <strong>Generate New Token</strong>. Choose the shortest <strong>Expiration</strong>, choose <strong>Custom
 Scopes</strong>, and tick <strong>droplet</strong> (create and read), <strong>regions</strong> (read) and
 <strong>sizes</strong> (read); DigitalOcean adds any others they need. Then copy the key.</p></div>
-<div data-provider="linode" hidden><p>Make a key: in Cloud Manager, open <a href="{li["tokens"]}">your profile → API
+<div data-provider="linode" hidden><h3>Make a key at Linode</h3><p>In Cloud Manager, open <a href="{li["tokens"]}">your profile → API
 Tokens</a> and click <strong>Create a Personal Access Token</strong>. Choose the shortest <strong>Expiry</strong>,
 set <strong>Linodes</strong> to <strong>Read/Write</strong> and everything else to <strong>No Access</strong>. Then
 copy the key.</p></div>
-<div data-provider="hetzner" hidden><p>Make a key: in the <a href="{hz["tokens"]}">Hetzner Console</a>, create a
+<div data-provider="hetzner" hidden><h3>Make a key at Hetzner</h3><p>In the <a href="{hz["tokens"]}">Hetzner Console</a>, create a
 <strong>new project</strong> just for this server, open it, then <strong>Security → API tokens → Generate API
 token</strong>, with <strong>Read &amp; Write</strong>. A Hetzner key can't be limited further, which is why it gets
 its own project. Then copy the key.</p></div>
-<div class="field"><label for="l-token">Your key</label><input type="password" id="l-token" spellcheck="false"
-autocomplete="off"></div>
+<div id="l-key" hidden>
+<h3>Paste the key</h3>
+<div class="field"><label for="l-token">Your <span id="l-name"></span> key</label><input type="password" id="l-token"
+spellcheck="false" autocomplete="off"></div>
 <p><button type="button" id="l-check" class="quiet">Check the key</button></p>
+</div>
 <div id="l-choices" hidden>
+<h3>Choose a size and a place</h3>
 <div class="field"><label for="l-size">Server size</label><select id="l-size"></select>
 <p class="note">1 GB is enough for a small site; 2 GB or more for a busier one, or with a theme.</p></div>
 <div class="field"><label for="l-region">Where</label><select id="l-region"></select>
@@ -1193,9 +1275,39 @@ autocomplete="off"></div>
 </div>"""
 
 
+def provider_choice():
+    """Step 1 of the Create your site page: where the site runs."""
+    return """<div class="launch">
+<fieldset class="providers" id="where"><legend>1. Where should your site run?</legend>
+<label><input type="radio" name="l-provider" value="digitalocean" autocomplete="off"> DigitalOcean</label>
+<label><input type="radio" name="l-provider" value="linode" autocomplete="off"> Linode (Akamai)</label>
+<label><input type="radio" name="l-provider" value="hetzner" autocomplete="off"> Hetzner</label>
+<label><input type="radio" name="l-provider" value="aws" autocomplete="off"> AWS</label>
+</fieldset>
+<p class="note">You need an account there. On DigitalOcean, Linode and Hetzner, this page creates the server with a
+key from your account, straight from your browser: the key isn't saved, and isn't sent to us or anyone else. On AWS,
+it opens AWS's own form. Rather create the server yourself? <a href="#your-lines">Copy the setup text</a>.</p>
+</div>"""
+
+
+# Settings never put in the AWS form's link: a link stays in the browser's history.
+AWS_SECRET = {"ADMIN_PASSWORD", "DEMO_PASSWORD", "SMTP_PASSWORD", "REGISTRY_TOKEN", "LOG_TOKEN", "METRICS_TOKEN",
+              "NOTIFY_URL", "SPAMHAUS_KEY"}
+
+
+def aws_params():
+    """{setting: the Launch Stack template's parameter for it}, for the settings that can go in the link."""
+    text = open(os.path.join(ROOT, "src", "aws", "cloudformation.yaml"), encoding="utf-8").read()
+    names = re.findall(r"^  ([A-Za-z]+):\n", text.split("\nParameters:", 1)[1].split("\nResources:", 1)[0], re.M)
+    by_key = {n.lower(): n for n in names}
+    return {var: by_key[var.replace("_", "").lower()] for var in user_data_defaults()
+            if var not in AWS_SECRET and var.replace("_", "").lower() in by_key}
+
+
 def launch_data():
     data = {k: {f: v for f, v in p.items()} for k, p in LAUNCH_PROVIDERS.items()}
     data["linode"]["stackscript"] = int(LINODE_STACKSCRIPT)
+    data["aws"] = {"name": "AWS", "launch": AWS_LAUNCH, "params": aws_params()}
     return json.dumps(data).replace("</", "<\\/")
 
 
@@ -1256,12 +1368,15 @@ def setup_page(version, entries):
     more = "\n".join(setup_field(*f, defaults) for f in SETUP_MORE)
     groups_html = "\n".join(groups)
     body = f"""<h1>Create your site</h1>
-<p class="lead">Fill in what you want, then copy the setup text into a new DigitalOcean or Hetzner server, or
-<a href="#create">let this page create the server</a> on DigitalOcean, Linode or Hetzner.</p>
+<p class="lead">Your own Plone site, on a cloud server of your own, in about 15 minutes: choose where it runs, fill
+in a few settings, and this page creates the server for you.</p>
+{provider_choice()}
 <p><strong>Nothing you type is sent to us.</strong> The setup text is made in your browser. It contains your
 passwords, so paste it only into your cloud company's form; if this page creates the server, it goes straight
 to your cloud company, and nowhere else.</p>
 
+<h2 id="settings">2. Your site's settings</h2>
+<p>All of these are optional: left as they are, you get a standard Plone site, and a password is made up for you.</p>
 <form id="setup" autocomplete="off">
 {groups_html}
 <details><summary>More settings, for the technical</summary>
@@ -1270,9 +1385,11 @@ to your cloud company, and nowhere else.</p>
 </fieldset>
 </details>
 </form>
-
-<h2 id="your-lines">Copy the setup text</h2>
 <ul id="problems" class="problems" hidden></ul>
+{launch_section()}
+
+<h2 id="your-lines">Or copy the setup text</h2>
+<p>If you'd rather create the server yourself, on DigitalOcean or Hetzner, paste this in when you do.</p>
 <div class="copy"><pre><code id="lines"></code></pre></div>
 <ol>
 <li>Create an Ubuntu 26.04 server with 1 GB of memory or more: in DigitalOcean, <strong>Create → Droplets</strong>;
@@ -1285,7 +1402,6 @@ in the <a href="https://console.hetzner.com">Hetzner Console</a>, your project's
 <a href="{GUIDE}#option-d-hetzner">Hetzner</a>. On Linode, the
 <a href="https://cloud.linode.com/stackscripts/{LINODE_STACKSCRIPT}">StackScript</a> is already a form with the same
 settings, and so is <a href="{html.escape(AWS_LAUNCH)}">Launch on AWS</a>.</p>
-{launch_section()}
 <noscript><p>This page needs JavaScript to make the setup text. Without it, use
 <a href="https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/{version}/src/user-data.sh">user-data.sh</a>
 and fill in its setting lines.</p></noscript>
