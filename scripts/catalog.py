@@ -1126,7 +1126,7 @@ LAUNCH_SCRIPT = r"""
         '. Save it in your password manager now: it’s shown only here, and you log in as admin with it.']));
     }
     if (c.domain) {
-      var checkUrl = '../domain/?domain=' + encodeURIComponent(c.domain) + '&ip=' + encodeURIComponent(ip);
+      var checkUrl = '../domain/?domain=' + encodeURIComponent(c.domain) + '&ip=' + encodeURIComponent(ip) + '&from=setup';
       say('', 'wait', para(['Now point ', el('strong', c.domain), ' at ' + ip + ', in the next few minutes, so setup can get the HTTPS certificate: ',
         el('a', 'see what to add, and check it', {href: checkUrl, target: '_blank', rel: 'noopener'}), '.']));
     }
@@ -1325,6 +1325,8 @@ DOMAIN_SCRIPT = r"""
   var q = new URLSearchParams(location.search);
   if (q.get('domain')) { nameEl.value = q.get('domain'); }
   if (q.get('ip')) { ipEl.value = q.get('ip'); }
+  // Opened from Create your site, for the server it just made with this domain: setup gets the certificate.
+  var fromSetup = q.get('from') === 'setup' ? {domain: q.get('domain'), ip: q.get('ip')} : null;
 
   function el(tag, text, attrs) {
     var e = document.createElement(tag);
@@ -1434,8 +1436,12 @@ DOMAIN_SCRIPT = r"""
       out.appendChild(line('', [domain + ' points at ' + a.join(', ') + '. Fill in your server’s address to check it.']));
     } else if (a.length === 1 && a[0] === ip) {
       ready = true;
-      out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. If you set the server up with this domain, setup gets the HTTPS certificate by itself. For a server that’s already running, see ',
-        el('a', 'Adding a domain later', {href: data.later}), '.']));
+      if (fromSetup && ip === fromSetup.ip && domain === clean(fromSetup.domain)) {
+        out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. Setup gets the HTTPS certificate by itself: nothing more to do.']));
+      } else {
+        out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. If you set the server up with this domain, setup gets the HTTPS certificate by itself. For a server that’s already running, see ',
+          el('a', 'Adding a domain later', {href: data.later}), '.']));
+      }
     } else if (a.indexOf(ip) >= 0) {
       out.appendChild(line('bad', [domain + ' points at your server, and also at ' + a.filter(function (x) { return x !== ip; }).join(', ') + '. Delete the other A records.']));
     } else if (a.some(cloudflare)) {

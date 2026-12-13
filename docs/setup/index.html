@@ -511,7 +511,7 @@ summary { cursor: pointer; color: var(--link); }
         '. Save it in your password manager now: it’s shown only here, and you log in as admin with it.']));
     }
     if (c.domain) {
-      var checkUrl = '../domain/?domain=' + encodeURIComponent(c.domain) + '&ip=' + encodeURIComponent(ip);
+      var checkUrl = '../domain/?domain=' + encodeURIComponent(c.domain) + '&ip=' + encodeURIComponent(ip) + '&from=setup';
       say('', 'wait', para(['Now point ', el('strong', c.domain), ' at ' + ip + ', in the next few minutes, so setup can get the HTTPS certificate: ',
         el('a', 'see what to add, and check it', {href: checkUrl, target: '_blank', rel: 'noopener'}), '.']));
     }

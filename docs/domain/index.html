@@ -116,6 +116,8 @@ summary { cursor: pointer; color: var(--link); }
   var q = new URLSearchParams(location.search);
   if (q.get('domain')) { nameEl.value = q.get('domain'); }
   if (q.get('ip')) { ipEl.value = q.get('ip'); }
+  // Opened from Create your site, for the server it just made with this domain: setup gets the certificate.
+  var fromSetup = q.get('from') === 'setup' ? {domain: q.get('domain'), ip: q.get('ip')} : null;
 
   function el(tag, text, attrs) {
     var e = document.createElement(tag);
@@ -225,8 +227,12 @@ summary { cursor: pointer; color: var(--link); }
       out.appendChild(line('', [domain + ' points at ' + a.join(', ') + '. Fill in your server’s address to check it.']));
     } else if (a.length === 1 && a[0] === ip) {
       ready = true;
-      out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. If you set the server up with this domain, setup gets the HTTPS certificate by itself. For a server that’s already running, see ',
-        el('a', 'Adding a domain later', {href: data.later}), '.']));
+      if (fromSetup && ip === fromSetup.ip && domain === clean(fromSetup.domain)) {
+        out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. Setup gets the HTTPS certificate by itself: nothing more to do.']));
+      } else {
+        out.appendChild(line('good', ['Ready: ' + domain + ' points at your server. If you set the server up with this domain, setup gets the HTTPS certificate by itself. For a server that’s already running, see ',
+          el('a', 'Adding a domain later', {href: data.later}), '.']));
+      }
     } else if (a.indexOf(ip) >= 0) {
       out.appendChild(line('bad', [domain + ' points at your server, and also at ' + a.filter(function (x) { return x !== ip; }).join(', ') + '. Delete the other A records.']));
     } else if (a.some(cloudflare)) {
