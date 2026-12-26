@@ -829,6 +829,11 @@ hand instead (the weekly report tells you when updates have waited more than two
 sudo systemctl disable --now plone-reboot.timer
 ```
 
+If Ubuntu's security updates stop, you hear about it, at the notification URL and the address for reports: when its
+daily update fails or runs for more than an hour (a stalled download can otherwise block it for weeks, with no error),
+and when the package lists or the updates haven't run for 3 days. To check by hand:
+`sudo /usr/local/lib/plone-in-a-box/os-updates-check`.
+
 Ubuntu's automatic updates leave out Docker, which comes from Docker's own repository. Every month or so, run:
 
 ```

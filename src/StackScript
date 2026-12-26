@@ -3309,7 +3309,8 @@ set -uo pipefail
 unit=$1
 result=$(systemctl show -p Result --value "$unit")
 status=$(systemctl show -p ExecMainStatus --value "$unit")
-[[ "$result" == exit-code && "${status:-0}" -lt 100 ]] && exit 0
+# Ubuntu's own update units don't report their failures themselves.
+[[ "$unit" == plone-* && "$result" == exit-code && "${status:-0}" -lt 100 ]] && exit 0
 site=$(cat /var/lib/plone-in-a-box/site-url 2>/dev/null || hostname)
 /usr/local/lib/plone-in-a-box/alert "Plone in a Box: ${unit%.service} stopped (${site})" \
   "$(printf '%s stopped before finishing on %s (%s, status %s).\n\nIts last log lines:\n%s\n\nCheck: sudo systemctl status %s' \
@@ -3324,10 +3325,74 @@ Description=Plone in a Box: report that %i stopped
 Type=oneshot
 ExecStart=/usr/local/lib/plone-in-a-box/unit-failed %i
 EOF
-for unit in plone-backup plone-backup-check plone-update plone-https-ip plone-cloudflare plone-security-notices plone-reboot; do
+for unit in plone-backup plone-backup-check plone-update plone-https-ip plone-cloudflare plone-security-notices plone-reboot plone-os-updates-check apt-daily apt-daily-upgrade; do
   install -d -m 755 "/etc/systemd/system/${unit}.service.d"
   printf '[Unit]\nOnFailure=plone-in-a-box-failed@%%n.service\n' > "/etc/systemd/system/${unit}.service.d/report-failure.conf"
 done
+# Ubuntu's daily download of the package lists can hang on a stalled
+# download, and while it runs, systemd starts neither it nor the installing of
+# security updates again: updates stop with no error. An hour is plenty, and
+# it only downloads. The installing (apt-daily-upgrade) gets no time limit:
+# stopping dpkg halfway could break the server.
+printf '[Service]\nTimeoutStartSec=1h\n' > /etc/systemd/system/apt-daily.service.d/plone-in-a-box-timeout.conf
+# And a daily check that Ubuntu's security updates are still running at all:
+# an alert when the package lists or the updates haven't run for 3 days.
+cat > /usr/local/lib/plone-in-a-box/os-updates-check <<'EOF'
+#!/bin/bash
+# Usage: os-updates-check   (run every day by plone-os-updates-check.timer)
+set -uo pipefail
+limit=$((72 * 3600))
+now=$(date +%s)
+# Since setup, for a stamp that isn't there yet.
+since=$(stat -c %W /var/lib/plone-in-a-box 2>/dev/null); [[ "$since" =~ ^[1-9][0-9]*$ ]] || since=$now
+problems=""
+checked=0
+check() {  # <APT::Periodic setting> <stamp> <what>
+  local on stamp=/var/lib/apt/periodic/$2 last
+  on=$(apt-config shell v "APT::Periodic::$1" | sed -n "s/^v='\(.*\)'$/\1/p")
+  [[ -z "$on" || "$on" == 0 ]] && return  # turned off on purpose
+  checked=1
+  if [[ -e "$stamp" ]]; then last=$(stat -c %Y "$stamp"); else last=$since; fi
+  if (( now - last > limit )); then
+    if [[ -e "$stamp" ]]; then
+      problems+="- $3 last ran on $(date -d "@$last" '+%F %H:%M %Z')."$'\n'
+    else
+      problems+="- $3 hasn't run since setup."$'\n'
+    fi
+  fi
+}
+check Update-Package-Lists update-success-stamp "Downloading the package lists (apt-daily)"
+check Unattended-Upgrade unattended-upgrades-stamp "Installing security updates (apt-daily-upgrade)"
+(( checked )) || { echo "Ubuntu's automatic updates are turned off on this server"; exit 0; }
+[[ -z "$problems" ]] && { echo "Ubuntu's security updates are running"; exit 0; }
+site=$(cat /var/lib/plone-in-a-box/site-url 2>/dev/null || hostname)
+echo "Ubuntu's security updates have stopped:"; printf '%s' "$problems"
+/usr/local/lib/plone-in-a-box/alert "Plone in a Box: Ubuntu's security updates have stopped (${site})" \
+  "$(printf "Ubuntu's automatic security updates haven't run for more than 3 days on %s:\n%s\nCheck: sudo systemctl status apt-daily.service apt-daily-upgrade.service\nRun them now: sudo systemctl start apt-daily.service apt-daily-upgrade.service" "$site" "$problems")"
+exit 1
+EOF
+chmod 755 /usr/local/lib/plone-in-a-box/os-updates-check
+cat > /etc/systemd/system/plone-os-updates-check.service <<'EOF'
+[Unit]
+Description=Plone in a Box: check that Ubuntu's security updates are running
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/plone-in-a-box/os-updates-check
+TimeoutStartSec=15min
+EOF
+cat > /etc/systemd/system/plone-os-updates-check.timer <<'EOF'
+[Unit]
+Description=Daily check that Ubuntu's security updates are running
+
+[Timer]
+OnCalendar=*-*-* 09:00:00
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+EOF
 
 # Command for seeing how the server and site are doing: sudo plone-status
 # (--json for programs, such as a control panel or an MCP server).
@@ -5402,6 +5467,8 @@ systemctl enable --now plone-backup-check.timer
 systemctl enable --now plone-security-notices.timer
 # Nightly restarts when Ubuntu's security updates need one.
 systemctl enable --now plone-reboot.timer
+# An alert when Ubuntu's security updates stop running.
+systemctl enable --now plone-os-updates-check.timer
 RESTARTS_LINE="Restarts:  the server restarts at night when security updates need it (sudo systemctl disable --now plone-reboot.timer to stop)"
 if [[ "$AUTO_UPDATE" == yes ]]; then
   systemctl enable --now plone-update.timer
