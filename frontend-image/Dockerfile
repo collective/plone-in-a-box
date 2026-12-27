@@ -19,7 +19,8 @@ ARG PACKAGES
 ARG ADDONS
 ARG THEME=""
 
-COPY --chown=node:node pnpm-workspace.yaml /app/
+# The builder's own pnpm-workspace.yaml stays: it brings Volto's shared pnpm
+# settings, and node_modules was installed with them.
 RUN --mount=type=cache,id=pnpm,target=/app/.pnpm-store,uid=1000 <<EOT
     set -e
     ADDONS="${ADDONS}" THEME="${THEME}" node -e '
