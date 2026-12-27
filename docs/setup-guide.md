@@ -59,6 +59,8 @@ form, and the page creates the server from your browser.
    * **Backend add-ons**, for example `collective.easyform` (see [Add-ons](#add-ons)).
    * **Frontend image**, for example `ghcr.io/collective/plone-in-a-box-frontend:19-vlt` for Volto Light Theme
      (see [Themes and frontend images](#themes-and-frontend-images)).
+   * **Site icon** and **Extra CSS**: the addresses of your own icon and of a CSS file for every page (see
+     [Your own icon and CSS](#your-own-icon-and-css)).
    * **Demo login**, its password and its roles: an extra login, for example `demo`, for people you let try the site (see
      [Demo login](#demo-login)).
    * **Automatic updates**: `yes` (the default) installs Plone, Volto and PostgreSQL patch releases every week; see
@@ -194,6 +196,8 @@ ssh_public_key_path = "~/.ssh/id_rsa.pub"
 # backups           = true  # daily disk snapshots, the newest 7 kept (extra cost); see Backups
 # addons            = "collective.easyform"
 # frontend_image    = "ghcr.io/collective/plone-in-a-box-frontend:19-vlt"
+# site_icon_url     = "https://example.org/icon.png"  # see Your own icon and CSS
+# site_css_url      = "https://example.org/site.css"
 # demo_user         = "demo"   # demo_roles = "Editor"; by default the image's suggestion, or Site Administrator
 # auto_update       = false  # weekly patch releases are on by default
 # notify_url        = "https://ntfy.sh/a-long-random-topic"
@@ -825,6 +829,11 @@ hand instead (the weekly report tells you when updates have waited more than two
 sudo systemctl disable --now plone-reboot.timer
 ```
 
+If Ubuntu's security updates stop, you hear about it, at the notification URL and the address for reports: when its
+daily update fails or runs for more than an hour (a stalled download can otherwise block it for weeks, with no error),
+and when the package lists or the updates haven't run for 3 days. To check by hand:
+`sudo /usr/local/lib/plone-in-a-box/os-updates-check`.
+
 Ubuntu's automatic updates leave out Docker, which comes from Docker's own repository. Every month or so, run:
 
 ```
@@ -1023,6 +1032,35 @@ sudo docker compose --project-directory /opt/plone up -d frontend
 This needs a server set up with Plone in a Box 2.11 or later. Changing it this way doesn't install the image's
 backend add-on: add it to `ADDONS` (see [Add-ons](#add-ons)), activate it in Site Setup → Add-ons, and enable its
 behaviors under Site Setup → Content Types → Plone Site → Behaviors.
+
+## Your own icon and CSS
+
+Two settings change how the site looks without a frontend image of your own, whatever frontend image it uses:
+
+* **Site icon** (`SITE_ICON_URL`, the `site_icon_url` Terraform variable, the SiteIconUrl parameter on AWS): the
+  address of a square PNG, JPEG or SVG image, at least 512 pixels. Setup makes the icon files browsers and phones ask
+  for from it (`favicon.ico`, `icon.svg`, `apple-touch-icon.png` and the Android icons), in place of Plone's.
+* **Extra CSS** (`SITE_CSS_URL`, `site_css_url`, SiteCssUrl): the address of a CSS file that is added to every page,
+  after the theme's own, for example to change colours, spacing, or how lists look on a phone.
+
+Both addresses have to start with `https://`. nginx serves the files and puts a link to the CSS in each page, so
+they stay through the weekly updates. If a file can't be used, the site keeps the frontend's own, and
+`/root/plone-credentials.txt` says why.
+
+To set or change them later, on the server:
+
+```
+sudo plone-branding icon /path/to/icon.png     # or an https:// address
+sudo plone-branding css /path/to/site.css      # takes effect at once, no restart
+sudo plone-branding show                       # what is set
+sudo plone-branding off css                    # back to the frontend's own (icon, css, or both without a word)
+```
+
+A new CSS file takes effect for visitors at once: the link to it carries a version number. Browsers keep a site's
+icon for a while, so a new icon can take a day or two to show in a browser that has seen the old one.
+
+On a server set up before 2.29, run the add-updates command again (see [Servers set up before
+2.12](#servers-set-up-before-212)) to get `plone-branding`.
 
 ## Demo login
 

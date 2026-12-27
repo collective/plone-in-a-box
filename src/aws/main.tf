@@ -118,6 +118,18 @@ variable "frontend_image" {
   default     = ""
 }
 
+variable "site_icon_url" {
+  description = "Site icon, optional: the address (https://) of a square PNG, JPEG or SVG image, at least 512 pixels, for browser tabs and phone home screens. Empty: the frontend's own icon. Change it later with sudo plone-branding."
+  type        = string
+  default     = ""
+}
+
+variable "site_css_url" {
+  description = "Extra CSS, optional: the address (https://) of a CSS file that is added to every page, after the theme's own, to adjust how the site looks. Change it later with sudo plone-branding."
+  type        = string
+  default     = ""
+}
+
 variable "backend_image" {
   description = "Backend image, optional: replaces the official Plone backend, for example a Plone distribution such as ghcr.io/kitconcept/kitconcept-intranet-backend:3.11 (with its frontend image in frontend_image), or your own project's. Empty: the official Plone backend."
   type        = string
@@ -405,6 +417,8 @@ resource "aws_instance" "app_server" {
     "export VOLTO_VERSION=${jsonencode(var.volto_version)}",
     "export ADDONS=\"$(echo ${base64encode(var.addons)} | base64 -d)\"",
     "export FRONTEND_IMAGE=\"$(echo ${base64encode(var.frontend_image)} | base64 -d)\"",
+    "export SITE_ICON_URL=\"$(echo ${base64encode(var.site_icon_url)} | base64 -d)\"",
+    "export SITE_CSS_URL=\"$(echo ${base64encode(var.site_css_url)} | base64 -d)\"",
     "export BACKEND_IMAGE=\"$(echo ${base64encode(var.backend_image)} | base64 -d)\"",
     "export REGISTRY_USER=\"$(echo ${base64encode(var.registry_user)} | base64 -d)\"",
     "export REGISTRY_TOKEN=\"$(echo ${base64encode(var.registry_token)} | base64 -d)\"",

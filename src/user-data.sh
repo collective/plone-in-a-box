@@ -55,6 +55,13 @@ export ADDONS=''
 # backend add-on is installed and activated too), or your own. Leave empty for
 # the standard Volto image.
 export FRONTEND_IMAGE=''
+# The site's own icon, optional: the address (https://) of a square PNG, JPEG or
+# SVG image, at least 512 pixels, for browser tabs and phone home screens. Leave
+# empty for the frontend's own icon. Change it later with sudo plone-branding.
+export SITE_ICON_URL=''
+# Extra CSS, optional: the address (https://) of a CSS file that is added to
+# every page, after the theme's own. Change it later with sudo plone-branding.
+export SITE_CSS_URL=''
 # Backend image, optional: replaces the official Plone backend, for example a
 # Plone distribution such as 'ghcr.io/kitconcept/kitconcept-intranet-backend:3.11'
 # (with its frontend image above), or your own project's. Leave empty for the

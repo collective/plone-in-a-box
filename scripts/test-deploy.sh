@@ -989,6 +989,28 @@ elif [[ -n "$FRONTEND_IMAGE" ]]; then
   fi
 fi
 
+# --- The site's own icon and CSS -------------------------------------------------------
+# plone-branding, with a test CSS file and an SVG icon made on the server; then back to the frontend's own.
+
+branding_page_links() { curl -fsSk -m 20 "$SITE/" | grep -q '<link rel="stylesheet" href="/plone-in-a-box/site.css?v='; }
+branding_css_served() { curl -fsSk -m 20 "$SITE/plone-in-a-box/site.css" | grep -q -- '--piab-test'; }
+branding_icon_served() {
+  [[ "$(curl -fsSk -m 20 "$SITE/favicon.ico" | shasum -a 256 | cut -c1-64)" == \
+     "$(rssh 'sha256sum /var/lib/plone-in-a-box/branding/favicon.ico' | cut -c1-64)" ]]
+}
+rssh "printf ':root { --piab-test: 1; }\n' > /tmp/piab-test.css
+  printf '<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\"><circle cx=\"32\" cy=\"32\" r=\"30\" fill=\"#1f6fb2\"/></svg>\n' > /tmp/piab-test.svg" || true
+check "plone-branding css sets extra CSS" rssh "plone-branding css /tmp/piab-test.css"
+check "every page links to the extra CSS" branding_page_links
+check "the extra CSS is served" branding_css_served
+check "plone-branding icon sets the site icon" rssh "plone-branding icon /tmp/piab-test.svg"
+check "the site icon is served at /favicon.ico" branding_icon_served
+check "an SVG with a script in it is refused" rssh "printf '<svg><script>alert(1)</script></svg>' > /tmp/piab-bad.svg; ! plone-branding icon /tmp/piab-bad.svg"
+check "plone-branding off goes back to the frontend's own" rssh "plone-branding off"
+check "pages no longer link to the extra CSS" bash -c "! curl -fsSk -m 20 '$SITE/' | grep -q 'plone-in-a-box/site.css'"
+check "nginx's configuration is valid" rssh "nginx -t"
+rssh "rm -f /tmp/piab-test.css /tmp/piab-test.svg /tmp/piab-bad.svg" || true
+
 # --- Demo login ----------------------------------------------------------------------
 
 if [[ -n "$DEMO_USER" ]]; then

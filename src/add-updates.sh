@@ -7,7 +7,7 @@
 #
 # It installs plone-update, the weekly plone-update.timer, plone-backup with
 # the nightly plone-backup.timer, plone-restore, plone-offsite, plone-security-notices with
-# its daily timer, plone-reboot with its nightly timer, failure reports, and the login message, exactly as setup does on new servers, and then runs
+# its daily timer, plone-reboot with its nightly timer, plone-branding (the site's own icon and CSS), failure reports, and the login message, exactly as setup does on new servers, and then runs
 # plone-update once. Running it again brings these tools up to date with the release.
 #
 # Settings go between "sudo" and "bash", for example
@@ -84,6 +84,8 @@ main() {
   say "Plone security announcements are passed on every day (sudo plone-security-notices to check now)"
   systemctl enable --now plone-reboot.timer
   say "The server restarts at night when Ubuntu's security updates need it (sudo systemctl disable --now plone-reboot.timer to stop)"
+  systemctl enable --now plone-os-updates-check.timer
+  say "If Ubuntu's security updates stop running for 3 days, you get an alert"
   if /usr/local/bin/plone-server-mail >/dev/null 2>&1; then
     say "Mail the server sends to root (such as failed security updates) now goes to the address for reports, through the site's mail settings"
   fi
@@ -94,6 +96,7 @@ main() {
   fi
   say "To graph the server's and the site's numbers in a service such as Grafana Cloud: sudo plone-otel on ENDPOINT (see the setup guide)"
   say "To see how the server and site are doing, in one place: sudo plone-status (or in your browser: sudo plone-panel on)"
+  say "For the site's own icon and CSS, in front of any frontend image: sudo plone-branding icon|css FILE-OR-URL (see Your own icon and CSS in the setup guide)"
   say "For an AI assistant (MCP, preview): add 'ssh root@<this server> plone-mcp' to it (see Using an AI assistant in the setup guide)"
 
   # This release's security headers, on servers whose nginx setup has the

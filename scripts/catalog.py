@@ -746,6 +746,10 @@ SETUP_MORE = [
     ("VOLTO_VERSION", "Volto version", "text", ""),
     ("ADDONS", "Backend add-ons", "text", "Python package names, separated by spaces."),
     ("FRONTEND_IMAGE", "Frontend image", "text", "Replaces the theme chosen above."),
+    ("SITE_ICON_URL", "Site icon", "url", "Optional: the address of a square PNG, JPEG or SVG image, at least 512 "
+     "pixels, for browser tabs and phone home screens."),
+    ("SITE_CSS_URL", "Extra CSS", "url", "Optional: the address of a CSS file added to every page, after the "
+     "theme's own."),
     ("BACKEND_IMAGE", "Backend image", "text", "Such as a Plone distribution's."),
     ("REGISTRY_USER", "Registry username", "text", "For private images."),
     ("REGISTRY_TOKEN", "Registry token", "secret", "Read-only."),

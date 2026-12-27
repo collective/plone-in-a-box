@@ -39,6 +39,8 @@ Metadata:
         Parameters:
           - Addons
           - FrontendImage
+          - SiteIconUrl
+          - SiteCssUrl
           - BackendImage
           - RegistryUser
           - RegistryToken
@@ -112,6 +114,10 @@ Metadata:
         default: Backend add-ons
       FrontendImage:
         default: Frontend image
+      SiteIconUrl:
+        default: Site icon
+      SiteCssUrl:
+        default: Extra CSS
       BackendImage:
         default: Backend image
       RegistryUser:
@@ -253,6 +259,22 @@ Parameters:
       A ready-made Plone in a Box image such as ghcr.io/collective/plone-in-a-box-frontend:19-vlt
       (Volto Light Theme; its backend add-on is installed and activated too), or your own. Leave empty
       for the standard Volto image.
+  SiteIconUrl:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(https://\S+)?$'
+    ConstraintDescription: Must be an https:// address, or empty.
+    Description: >-
+      Optional: the address (https://) of a square PNG, JPEG or SVG image, at least 512 pixels, for browser
+      tabs and phone home screens. Leave empty for the frontend's own icon.
+  SiteCssUrl:
+    Type: String
+    Default: ""
+    AllowedPattern: '^(https://\S+)?$'
+    ConstraintDescription: Must be an https:// address, or empty.
+    Description: >-
+      Optional: the address (https://) of a CSS file that is added to every page, after the theme's own, to
+      adjust how the site looks.
   BackendImage:
     Type: String
     Default: ""
@@ -544,6 +566,8 @@ Resources:
             VOLTO_VERSION='${VoltoVersion}'
             ADDONS="$(d '${AddonsB64}')"
             FRONTEND_IMAGE="$(d '${FrontendImageB64}')"
+            SITE_ICON_URL="$(d '${SiteIconUrlB64}')"
+            SITE_CSS_URL="$(d '${SiteCssUrlB64}')"
             BACKEND_IMAGE="$(d '${BackendImageB64}')"
             REGISTRY_USER="$(d '${RegistryUserB64}')"
             REGISTRY_TOKEN="$(d '${RegistryTokenB64}')"
@@ -567,7 +591,7 @@ Resources:
             METRICS_TOKEN="$(d '${MetricsTokenB64}')"
             CONTROL_PANEL='${ControlPanel}'
             SHARE_STATS='${ShareStats}'
-            export ADMIN_PASSWORD DOMAIN LETSENCRYPT_EMAIL SITE_TIMEZONE SITE_LANGUAGE STARTER_CONTENT PLONE_VERSION VOLTO_VERSION ADDONS FRONTEND_IMAGE BACKEND_IMAGE REGISTRY_USER REGISTRY_TOKEN DEMO_USER DEMO_PASSWORD DEMO_ROLES AUTO_UPDATE NOTIFY_URL
+            export ADMIN_PASSWORD DOMAIN LETSENCRYPT_EMAIL SITE_TIMEZONE SITE_LANGUAGE STARTER_CONTENT PLONE_VERSION VOLTO_VERSION ADDONS FRONTEND_IMAGE SITE_ICON_URL SITE_CSS_URL BACKEND_IMAGE REGISTRY_USER REGISTRY_TOKEN DEMO_USER DEMO_PASSWORD DEMO_ROLES AUTO_UPDATE NOTIFY_URL
             export SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASSWORD EMAIL_FROM REPORT_EMAIL SPAMHAUS_KEY
             export LOG_SERVER LOG_TOKEN LOG_REQUESTS METRICS_ENDPOINT METRICS_USER METRICS_TOKEN CONTROL_PANEL SHARE_STATS
             SCRIPT_URL='https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/${Release}/src/StackScript'
@@ -584,6 +608,8 @@ Resources:
             TimezoneB64: !Base64 {Ref: SiteTimezone}
             AddonsB64: !Base64 {Ref: Addons}
             FrontendImageB64: !Base64 {Ref: FrontendImage}
+            SiteIconUrlB64: !Base64 {Ref: SiteIconUrl}
+            SiteCssUrlB64: !Base64 {Ref: SiteCssUrl}
             BackendImageB64: !Base64 {Ref: BackendImage}
             RegistryUserB64: !Base64 {Ref: RegistryUser}
             RegistryTokenB64: !Base64 {Ref: RegistryToken}
