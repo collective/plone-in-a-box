@@ -15,7 +15,8 @@ authors can [add theirs](#for-add-on-authors-a-try-it-button).
 
 ## Get started
 
-1. **Pick a provider:** Linode, DigitalOcean, AWS or Hetzner.
+1. **Pick a provider:** Linode, DigitalOcean, AWS, Hetzner or your own server 
+   (not recommended for most people).
 2. **Choose a password** for your site's `admin` account.
 3. **Click Create.** About 10 minutes later, your server's address shows your new Plone site.
 
@@ -101,6 +102,16 @@ from your provider. Or paste
 [`src/user-data.sh`](https://raw.githubusercontent.com/tkimnguyen/plone-in-a-box/main/src/user-data.sh) instead.
 
 Details: [setup guide, Hetzner](docs/setup-guide.md#console-deployment-easiest-2).
+
+### Your own server
+
+1. Set up a server with a fully-qualified-domain-name, ssh and curl.
+2. Edit the plone-in-a-box launch script so that it knows your server 
+   essentials.
+3. run the script to create your plone site.
+
+Details [setup guide, your own 
+server](Plone-in-a-box-on-ubuntu-server-with-FQDN.md).
 
 ## What you get
 
