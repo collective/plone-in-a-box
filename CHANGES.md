@@ -40,6 +40,10 @@
   hasn't run for 3 days. Alerts go to the notification URL and the address for
   reports. Older servers get it by running the add-updates command again.
 
+- **Ready-made frontend images build again:** the weekly builds of the Volto
+  Light Theme and Juizi dashboard images had stopped working since Volto's
+  builder image changed its pnpm settings.
+
 - **Usage statistics from older servers:** a server set up before 2.28 that
   gets `plone-stats` by running the add-updates command again now reports its
   release as "before 2.28" instead of "?".
