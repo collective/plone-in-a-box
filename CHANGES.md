@@ -33,6 +33,13 @@
   once. Older servers get `plone-branding` by running the add-updates command
   again.
 
+- **An alert when Ubuntu's security updates stop:** Ubuntu's daily update can
+  hang on a stalled download, and then no security updates are installed, for
+  weeks, with no error. Now its download gets an hour at most, you get an alert
+  when it or the installing fails, and a daily check alerts you when either
+  hasn't run for 3 days. Alerts go to the notification URL and the address for
+  reports. Older servers get it by running the add-updates command again.
+
 - **Usage statistics from older servers:** a server set up before 2.28 that
   gets `plone-stats` by running the add-updates command again now reports its
   release as "before 2.28" instead of "?".
